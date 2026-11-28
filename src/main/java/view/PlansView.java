@@ -1,8 +1,8 @@
 package view;
 
 import interface_adapter.ViewManagerModel;
-import interface_adapter.delete_plan.DeletePlanController;
-import interface_adapter.open_plan.OpenPlanController;
+import interface_adapter.plan_editor.DeletePlanController;
+import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plans.ListPlansController;
