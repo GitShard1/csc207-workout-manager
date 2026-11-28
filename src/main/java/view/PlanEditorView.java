@@ -2,7 +2,6 @@ package view;
 
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
-import interface_adapter.home.HomeViewModel;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.EditPlanController;
 import interface_adapter.plan_editor.PlanEditorState;
@@ -252,7 +251,7 @@ public class PlanEditorView extends JPanel {
             return;
         }
         clear();
-        viewManagerModel.setState(calls == null ? HomeViewModel.VIEW_NAME : PlansViewModel.VIEW_NAME);
+        viewManagerModel.setState(PlansViewModel.VIEW_NAME);
     }
 
     private void clear() {
@@ -260,7 +259,6 @@ public class PlanEditorView extends JPanel {
             exerciseTable.getCellEditor().cancelCellEditing();
         }
         viewModel.setState(PlanEditorState.empty());
-        render(PlanEditorState.empty());
     }
 
     boolean confirmDiscard() {

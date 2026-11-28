@@ -1,9 +1,10 @@
 package interface_adapter.plan_editor;
 
 import interface_adapter.ViewManagerModel;
-import interface_adapter.home.HomeViewModel;
+import interface_adapter.plans.PlansViewModel;
 import use_case.create_plan.CreatePlanOutputBoundary;
 import use_case.create_plan.CreatePlanOutputData;
+
 import java.util.function.Consumer;
 
 public class CreatePlanPresenter implements CreatePlanOutputBoundary {
@@ -11,16 +12,14 @@ public class CreatePlanPresenter implements CreatePlanOutputBoundary {
     private final ViewManagerModel viewManagerModel;
 
     private final Consumer<Runnable> publish;
-    private final String returnView;
 
     public CreatePlanPresenter(PlanEditorViewModel viewModel, ViewManagerModel viewManagerModel) {
-        this(viewModel, viewManagerModel, Runnable::run, HomeViewModel.VIEW_NAME);
+        this(viewModel, viewManagerModel, Runnable::run);
     }
 
     public CreatePlanPresenter(PlanEditorViewModel viewModel, ViewManagerModel viewManagerModel,
-                               Consumer<Runnable> publish, String returnView) {
+                               Consumer<Runnable> publish) {
         this.publish = publish;
-        this.returnView = returnView;
         this.viewModel = viewModel;
         this.viewManagerModel = viewManagerModel;
     }
@@ -32,7 +31,7 @@ public class CreatePlanPresenter implements CreatePlanOutputBoundary {
 
     private void applySuccess() {
         viewModel.setState(PlanEditorState.empty());
-        viewManagerModel.setState(returnView);
+        viewManagerModel.setState(PlansViewModel.VIEW_NAME);
     }
 
     @Override

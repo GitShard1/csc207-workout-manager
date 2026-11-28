@@ -167,7 +167,7 @@ public final class WorkoutManagerApp {
         // The editor can reuse saved exercise metadata. Selecting new exercises needs the catalog integration.
         final ExerciseLookupDataAccessInterface catalog = exerciseId -> null;
         final CreatePlanController create = new CreatePlanController(new CreatePlanInteractor(plans, catalog, session,
-                new CreatePlanPresenter(editorModel, navigation, responses::publish, PlansViewModel.VIEW_NAME)));
+                new CreatePlanPresenter(editorModel, navigation, responses::publish)));
         final EditPlanController edit = new EditPlanController(new EditPlanInteractor(plans, catalog, session,
                 new EditPlanPresenter(editorModel, navigation, responses::publish)));
         final PlanSharingController share = new PlanSharingController(

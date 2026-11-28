@@ -1,7 +1,7 @@
 package interface_adapter.plan_editor;
 
 import interface_adapter.ViewManagerModel;
-import interface_adapter.home.HomeViewModel;
+import interface_adapter.plans.PlansViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.create_plan.CreatePlanOutputData;
 
@@ -21,7 +21,7 @@ class CreatePlanPresenterTest {
         presenter.prepareSuccessView(new CreatePlanOutputData(UUID.randomUUID(), "Push Day", 1));
 
         assertEquals(PlanEditorState.empty(), planEditorViewModel.getState());
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
