@@ -10,6 +10,7 @@ import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.OpenPlanPresenter;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
+import interface_adapter.plans.PlansViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.create_plan.CreatePlanInputData;
 import use_case.create_plan.CreatePlanOutputData;
@@ -198,16 +199,16 @@ class PlanEditorViewTest {
         assertEquals("Leg Day", created.name());
         assertTrue(created.exercises().isEmpty());
         assertNull(editPlan.lastInput);
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
-    void cancelGoesHomeTest() throws Exception {
+    void cancelGoesToWorkoutPlansTest() throws Exception {
         build();
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
         onEdt(() -> button(view, "Cancel").doClick(0));
 
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
@@ -217,7 +218,7 @@ class PlanEditorViewTest {
         onEdt(() -> button(view, "Cancel").doClick(0));
 
         assertEquals(0, discardAsked);
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
@@ -236,7 +237,7 @@ class PlanEditorViewTest {
     }
 
     @Test
-    void confirmedDiscardClearsAndGoesHomeTest() throws Exception {
+    void confirmedDiscardClearsAndGoesToWorkoutPlansTest() throws Exception {
         build();
         discardConfirmed = true;
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
@@ -245,7 +246,7 @@ class PlanEditorViewTest {
             button(view, "Cancel").doClick(0);
         });
 
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
         assertEquals(PlanEditorState.empty(), viewModel.getState());
         onEdt(() -> assertEquals("", field(view, "Plan name").getText()));
     }
@@ -259,7 +260,7 @@ class PlanEditorViewTest {
         });
 
         assertEquals(0, discardAsked);
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
         assertTrue(viewModel.getState().isNewPlan());
         onEdt(() -> {
             assertEquals("", field(view, "Plan name").getText());

@@ -1,11 +1,11 @@
 package view;
 
 import interface_adapter.ViewManagerModel;
-import interface_adapter.home.HomeViewModel;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.EditPlanController;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
+import interface_adapter.plans.PlansViewModel;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -232,7 +232,7 @@ public class PlanEditorView extends JPanel {
             return;
         }
         viewModel.setState(PlanEditorState.empty());
-        viewManagerModel.setState(HomeViewModel.VIEW_NAME);
+        viewManagerModel.setState(PlansViewModel.VIEW_NAME);
     }
 
     boolean confirmDiscard() {

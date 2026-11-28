@@ -1,7 +1,7 @@
 package interface_adapter.plan_editor;
 
 import interface_adapter.ViewManagerModel;
-import interface_adapter.home.HomeViewModel;
+import interface_adapter.plans.PlansViewModel;
 import use_case.create_plan.CreatePlanOutputBoundary;
 import use_case.create_plan.CreatePlanOutputData;
 
@@ -17,7 +17,7 @@ public class CreatePlanPresenter implements CreatePlanOutputBoundary {
     @Override
     public void prepareSuccessView(CreatePlanOutputData outputData) {
         viewModel.setState(PlanEditorState.empty());
-        viewManagerModel.setState(HomeViewModel.VIEW_NAME);
+        viewManagerModel.setState(PlansViewModel.VIEW_NAME);
     }
 
     @Override
