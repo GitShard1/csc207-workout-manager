@@ -18,6 +18,7 @@ public final class InMemorySessionStore
     private AuthSession session;
     private User user;
     private long generation;
+    private final ThreadLocal<Long> requestGeneration = new ThreadLocal<>();
 
     @Override
     public synchronized void start(AuthSession newSession, User newUser) {
@@ -40,11 +41,11 @@ public final class InMemorySessionStore
 
     @Override
     public synchronized Optional<User> currentUser() {
-        return Optional.ofNullable(user);
+        return isCurrentRequest() ? Optional.ofNullable(user) : Optional.empty();
     }
 
     public synchronized Optional<String> accessToken() {
-        return session == null ? Optional.empty() : Optional.of(session.accessToken());
+        return session == null || !isCurrentRequest() ? Optional.empty() : Optional.of(session.accessToken());
     }
 
     /** Binds a request to the account checked by its use case, even if the current account changes. */
@@ -55,5 +56,22 @@ public final class InMemorySessionStore
     /** Identifies a session lifecycle so the UI can discard results from a prior sign-in. */
     public synchronized long generation() {
         return generation;
+    }
+
+    /** Binds each session read on this worker to the sign-in that started the request. */
+    public void runForGeneration(long expectedGeneration, Runnable action) {
+        requestGeneration.set(expectedGeneration);
+        try {
+            if (generation() == expectedGeneration) {
+                action.run();
+            }
+        } finally {
+            requestGeneration.remove();
+        }
+    }
+
+    private boolean isCurrentRequest() {
+        final Long expected = requestGeneration.get();
+        return expected == null || expected == generation;
     }
 }

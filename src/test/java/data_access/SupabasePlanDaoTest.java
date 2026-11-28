@@ -9,7 +9,14 @@ import entity.PlannedExercise;
 import entity.User;
 import entity.WorkoutPlan;
 import interface_adapter.plan_editor.PlanEditorState;
-import interface_adapter.plan_sharing.SharedPlanEditorController;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.plan_editor.EditPlanController;
+import interface_adapter.plan_editor.EditPlanPresenter;
+import interface_adapter.plan_editor.OpenPlanController;
+import interface_adapter.plan_editor.OpenPlanPresenter;
+import interface_adapter.plan_editor.PlanEditorViewModel;
+import use_case.edit_plan.EditPlanInteractor;
+import use_case.open_plan.OpenPlanInteractor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,19 +155,26 @@ final class SupabasePlanDaoTest {
 
     @Test
     void opensAndEditsTheCopyUsingItsStoredExerciseDetails() throws Exception {
-        final SharedPlanEditorController editor = new SharedPlanEditorController(dao, sessions);
+        final PlanEditorViewModel editor = new PlanEditorViewModel();
+        final ViewManagerModel navigation = new ViewManagerModel("Workout Plans");
+        final EditPlanController edit = new EditPlanController(new EditPlanInteractor(dao, id -> null, sessions,
+                new EditPlanPresenter(editor, navigation)));
         server.enqueue(200, editorPlanRow());
         server.enqueue(200, editorPlanRow());
         server.enqueue(200, "false");
         server.enqueue(200, "[{\"id\":\"" + PUSH_DAY.getWorkoutPlanID() + "\"}]");
 
-        final PlanEditorState opened = editor.open(OWNER_ID, PUSH_DAY.getWorkoutPlanID());
-        final PlanEditorState saved = editor.save(OWNER_ID, opened.planId(), "Copies",
-                List.of("0025"), List.of(4), List.of(12), List.of(65.0));
+        final OpenPlanController open = new OpenPlanController(
+                new OpenPlanInteractor(dao, sessions, new OpenPlanPresenter(editor, navigation)));
+        open.execute(PUSH_DAY.getWorkoutPlanID());
+        final PlanEditorState opened = editor.getState();
+        final String copyName = "A".repeat(40) + Character.toString(0x1f600).repeat(3) + " (copy)";
+        edit.execute(opened.planId(), copyName, List.of("0025"), List.of(4), List.of(12), List.of(65.0));
+        final PlanEditorState saved = editor.getState();
 
         assertNull(opened.error());
         assertNull(saved.error());
-        assertEquals(new PlanEditorState(opened.planId(), "Copies",
+        assertEquals(new PlanEditorState(opened.planId(), copyName,
                 List.of(new PlanEditorState.ExerciseRow("0025", "Barbell Bench Press", 4, 12, 65.0)), null), saved);
         assertEquals(PLAN_PATH + opened.planId(), server.takeCall().path());
         assertEquals(PLAN_PATH + opened.planId(), server.takeCall().path());
@@ -169,24 +183,30 @@ final class SupabasePlanDaoTest {
         assertEquals("PATCH", update.method());
         assertEquals("Bearer owner.token", update.authorization());
         final JsonObject body = JsonParser.parseString(update.body()).getAsJsonObject();
-        assertEquals("Copies", body.get("name").getAsString());
+        assertEquals(copyName, body.get("name").getAsString());
         assertEquals(4, body.getAsJsonArray("exercises").get(0).getAsJsonObject().get("sets").getAsInt());
     }
 
     @Test
     void anAccountSwitchDuringAnEditDiscardsTheWrite() throws Exception {
-        final SharedPlanEditorController editor = new SharedPlanEditorController(dao, sessions);
+        final PlanEditorViewModel editor = new PlanEditorViewModel();
+        final ViewManagerModel navigation = new ViewManagerModel("Workout Plans");
+        final EditPlanController edit = new EditPlanController(new EditPlanInteractor(dao, id -> null, sessions,
+                new EditPlanPresenter(editor, navigation)));
         final User other = new User(UUID.randomUUID(), "other", "Other");
         server.enqueue(200, editorPlanRow(),
                 () -> sessions.start(new AuthSession(other.getUserID(), "other.token"), other));
 
-        final PlanEditorState result = editor.save(OWNER_ID, PUSH_DAY.getWorkoutPlanID(), "Push Day",
-                List.of("0025"), List.of(4), List.of(12), List.of(65.0));
+        final long generation = sessions.generation();
+        sessions.runForGeneration(generation, () -> edit.execute(PUSH_DAY.getWorkoutPlanID(), "Push Day",
+                List.of("0025"), List.of(4), List.of(12), List.of(65.0)));
+        final PlanEditorState result = editor.getState();
 
         assertEquals("Your changes weren't saved. Please try again.", result.error());
         assertEquals("Bearer owner.token", server.takeCall().authorization());
         assertNull(server.unexpectedCall());
-        assertEquals("No user is logged in.", editor.open(OWNER_ID, PUSH_DAY.getWorkoutPlanID()).error());
+        sessions.runForGeneration(generation, () -> edit.execute(PUSH_DAY.getWorkoutPlanID(), "Push Day",
+                List.of("0025"), List.of(4), List.of(12), List.of(65.0)));
         assertNull(server.unexpectedCall());
     }
 
@@ -217,6 +237,29 @@ final class SupabasePlanDaoTest {
 
         assertTrue(exercise.getSecondaryMuscles().isEmpty());
         assertTrue(exercise.getInstructions().isEmpty());
+    }
+
+    // List Plans: loads every plan the signed-in owner has
+    @Test
+    void listsTheOwnersPlansWithTheSessionToken() throws Exception {
+        server.enqueue(200, "[" + row("\"" + PUSH_DAY.getWorkoutPlanID() + "\"", "[" + BASIC_EXERCISE + "]") + "]");
+
+        final List<WorkoutPlan> plans = dao.getPlansFor(OWNER_ID);
+
+        assertEquals(1, plans.size());
+        assertEquals("Push Day", plans.get(0).getName());
+        final LoopbackSupabase.Call call = server.takeCall();
+        assertEquals("GET", call.method());
+        assertEquals("/rest/v1/workout_plans?select=id,owner_id,name,exercises,workout_completed,is_preset,"
+                + "copied_from_user_id&owner_id=eq." + OWNER_ID, call.path());
+        assertEquals("Bearer owner.token", call.authorization());
+    }
+
+    @Test
+    void aServerErrorWhileListingBecomesAStorageFailure() {
+        server.enqueue(500, "");
+
+        assertThrows(PlanStorageUnavailableException.class, () -> dao.getPlansFor(OWNER_ID));
     }
 
     @Test

@@ -34,22 +34,6 @@ public final class SupabasePlanSharingDao implements PlanSharingGateway {
     }
 
     @Override
-    public List<PlanSummary> list(UUID viewer) throws PlanSharingException {
-        final JsonElement response = post(viewer, "list_owned_workout_plans", new JsonObject());
-        if (!response.isJsonArray()) {
-            throw new PlanSharingException(REQUEST_FAILED);
-        }
-        final List<PlanSummary> plans = new ArrayList<>();
-        for (JsonElement element : response.getAsJsonArray()) {
-            final JsonObject row = object(element);
-            final String name = requiredString(row, "name");
-            final Instant expiresAt = nullableInstant(row, "share_expires_at");
-            plans.add(new PlanSummary(requiredId(row), name, expiresAt));
-        }
-        return List.copyOf(plans);
-    }
-
-    @Override
     public GeneratedCode generate(UUID viewer, UUID planId) throws PlanSharingException {
         final JsonObject row = outcome(viewer, "generate_workout_plan_share", withPlanId(planId), "generated");
         final Instant expiresAt = nullableInstant(row, "expires_at");

@@ -2,9 +2,9 @@
 
 ## Desktop use
 
-1. Sign in and open **Workout Plans** from the sidebar. Select one of your saved plans and generate a share code.
+1. Sign in and open **Workout Plans** from the sidebar. Select one of your saved plans and choose **Share plan**.
 2. Send the code to the recipient. A forwarded code works for any signed-in account and opens only the selected plan. Each code lasts seven days.
-3. The recipient signs in, opens **Workout Plans**, enters the code, and previews the exercises, sets, reps, and optional weights. Choose **Save copy** to create a plan in their own list.
+3. The recipient signs in, opens **Workout Plans**, chooses **Enter code**, and previews the exercises, sets, reps, and optional weights. Choose **Save copy** to create a plan in their own list.
 4. Open the new plan to edit its name, exercise order, or targets. The source and the recipient's copy are separate plans.
 
 Generate a replacement to invalidate the previous code, or revoke it from the source plan. Deleting the source also ends access. Existing copies stay available. Code access is independent of private Following bookmarks.
@@ -15,7 +15,6 @@ Each share stores a digest of the code and a reference to the source plan. The r
 
 | RPC | Purpose |
 | --- | --- |
-| `list_owned_workout_plans` | Return the caller's saved plans and active code expiry. |
 | `generate_workout_plan_share` | Generate or replace a code for a plan the caller owns. |
 | `revoke_workout_plan_share` | Revoke the code for a plan the caller owns. |
 | `preview_shared_workout_plan` | Resolve a code to a title, ordered exercise targets, and preview revision. |
@@ -27,7 +26,7 @@ Saving validates the current source against the preview. An edit between preview
 
 - An invalid, expired, replaced, or revoked code may be reported as unavailable. Check the pasted code, then ask the owner for a current one.
 - If the source changed after preview, enter or look up the code again and review the updated targets before saving.
-- If saving returns a retryable request error, retry the save for the same preview. If the app confirms the copy was saved and the list failed to refresh, refresh the plan list.
+- If saving returns a retryable request error, retry the save. Previewing the same code again during that sign-in keeps the pending save request. If the app confirms the copy was saved and the list failed to refresh, use **Refresh plans**.
 - If sharing actions are unavailable in a configured test project, check the project URL and the applied migration versions before testing with another account.
 
 ## Verification and rollout

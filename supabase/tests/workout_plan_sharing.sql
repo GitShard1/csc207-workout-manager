@@ -44,7 +44,6 @@ declare
     starter constant uuid := 'f377dba4-e623-4024-9971-bb3ad59a9333';
     generated jsonb := public.generate_workout_plan_share(shared_plan);
     replaced jsonb;
-    plans jsonb;
 begin
     perform pg_temp.check_workout_share(generated ->> 'status' = 'generated', 'Owner should generate a code');
     perform pg_temp.check_workout_share((generated ->> 'expires_at')::timestamptz between
@@ -56,12 +55,6 @@ begin
     perform pg_temp.check_workout_share(replaced ->> 'code' <> generated ->> 'code', 'Regeneration rotates the code');
     perform pg_temp.check_workout_share(public.preview_shared_workout_plan(generated ->> 'code') ->> 'status'
         = 'unavailable', 'Rotation must immediately invalidate the old code');
-    plans := public.list_owned_workout_plans();
-    perform pg_temp.check_workout_share(jsonb_array_length(plans) = 2
-        and plans -> 0 ->> 'name' = 'Private Plan'
-        and plans -> 0 -> 'share_expires_at' = 'null'::jsonb
-        and plans -> 1 ->> 'share_expires_at' = replaced ->> 'expires_at',
-        'List should return only owned non-starters, in name order, with active expiry metadata');
     perform set_config('tests.workout_share_code', replaced ->> 'code', true);
 end;
 $$;
@@ -140,8 +133,6 @@ declare
     revision text := current_setting('tests.workout_share_preview');
     request constant uuid := '2d794720-fe15-4bac-a5f4-21eb476d9111';
 begin
-    perform pg_temp.check_workout_share(public.list_owned_workout_plans() = '[]'::jsonb,
-        'The third account begins with no plans');
     perform pg_temp.check_workout_share(public.preview_shared_workout_plan(code) ->> 'status' = 'available',
         'An unrelated signed-in account can preview a forwarded code');
     perform pg_temp.check_workout_share(public.copy_shared_workout_plan(code, revision, request) ->> 'name' = repeat('x', 50),
@@ -228,8 +219,7 @@ set local request.jwt.claim.sub = '';
 
 do $$
 begin
-    perform pg_temp.check_workout_share(public.list_owned_workout_plans() = '[]'::jsonb
-        and public.preview_shared_workout_plan(current_setting('tests.workout_share_code')) ->> 'status' = 'unavailable',
+    perform pg_temp.check_workout_share(public.preview_shared_workout_plan(current_setting('tests.workout_share_code')) ->> 'status' = 'unavailable',
         'The private functions still require a JWT subject');
 end;
 $$;
@@ -238,8 +228,7 @@ set local role anon;
 
 do $$
 begin
-    perform pg_temp.check_workout_share(not has_function_privilege('public.list_owned_workout_plans()', 'execute')
-        and not has_function_privilege('public.generate_workout_plan_share(uuid)', 'execute')
+    perform pg_temp.check_workout_share(not has_function_privilege('public.generate_workout_plan_share(uuid)', 'execute')
         and not has_function_privilege('public.revoke_workout_plan_share(uuid)', 'execute')
         and not has_function_privilege('public.preview_shared_workout_plan(text)', 'execute')
         and not has_function_privilege('public.copy_shared_workout_plan(text,text,uuid)', 'execute'),

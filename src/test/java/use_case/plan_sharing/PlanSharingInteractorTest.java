@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static use_case.plan_sharing.PlanSharingException.Reason.INVALID_CODE;
 import static use_case.plan_sharing.PlanSharingException.Reason.INVALID_REQUEST;
 import static use_case.plan_sharing.PlanSharingException.Reason.SIGN_IN_REQUIRED;
@@ -22,24 +22,29 @@ final class PlanSharingInteractorTest {
     private static final String REVISION = "a".repeat(64);
     private static final Instant EXPIRY = Instant.parse("2026-12-01T00:00:00Z");
     private final RecordingGateway gateway = new RecordingGateway();
-    private final PlanSharingInteractor sharing = new PlanSharingInteractor(gateway);
+    private final RecordingPresenter presenter = new RecordingPresenter();
+    private final PlanSharingInteractor sharing = new PlanSharingInteractor(gateway, presenter);
 
     @Test
     void forwardsPlanActionsWithTheInitiatingAccount() throws Exception {
-        assertEquals(List.of(new PlanSharingGateway.PlanSummary(PLAN_ID, "Push", EXPIRY)), sharing.list(VIEWER));
-        assertEquals(new PlanSharingGateway.GeneratedCode(CODE, EXPIRY), sharing.generate(VIEWER, PLAN_ID));
+        sharing.generate(VIEWER, PLAN_ID);
+        assertEquals(new PlanSharingGateway.GeneratedCode(CODE, EXPIRY), presenter.output);
         sharing.revoke(VIEWER, PLAN_ID);
 
-        assertEquals(List.of(List.of(VIEWER), List.of(VIEWER, PLAN_ID), List.of(VIEWER, PLAN_ID)), gateway.requests);
+        assertEquals("revoked", presenter.output);
+        assertEquals(List.of(List.of(VIEWER, PLAN_ID), List.of(VIEWER, PLAN_ID)), gateway.requests);
     }
 
     @Test
     void normalizesShareCodesAndPreservesTheCopyRequestIdAcrossRetries() throws Exception {
         final String pastedCode = "  " + CODE.toUpperCase(Locale.ROOT) + "\n";
 
-        assertEquals("Push", sharing.preview(VIEWER, pastedCode).name());
-        assertEquals(sharing.copy(VIEWER, pastedCode, REVISION, REQUEST_ID),
-                sharing.copy(VIEWER, CODE, REVISION, REQUEST_ID));
+        sharing.preview(VIEWER, pastedCode);
+        assertEquals("Push", ((PlanSharingGateway.Preview) presenter.output).name());
+        sharing.copy(VIEWER, pastedCode, REVISION, REQUEST_ID);
+        final Object original = presenter.output;
+        sharing.copy(VIEWER, CODE, REVISION, REQUEST_ID);
+        assertEquals(original, presenter.output);
 
         final List<Object> copy = List.of(VIEWER, CODE, REVISION, REQUEST_ID);
         assertEquals(List.of(List.of(VIEWER, CODE), copy, copy), gateway.requests);
@@ -47,32 +52,56 @@ final class PlanSharingInteractorTest {
 
     @Test
     void rejectsInvalidActionsBeforeTouchingTheGateway() {
-        assertEquals(SIGN_IN_REQUIRED, assertThrows(PlanSharingException.class, () -> sharing.list(null)).reason());
-        assertEquals(INVALID_REQUEST,
-                assertThrows(PlanSharingException.class, () -> sharing.generate(VIEWER, null)).reason());
-        assertEquals(INVALID_REQUEST,
-                assertThrows(PlanSharingException.class, () -> sharing.revoke(VIEWER, null)).reason());
-        assertEquals(INVALID_CODE,
-                assertThrows(PlanSharingException.class, () -> sharing.preview(VIEWER, "invalid")).reason());
-        assertEquals(INVALID_CODE,
-                assertThrows(PlanSharingException.class, () -> sharing.preview(VIEWER, null)).reason());
-        assertEquals(INVALID_CODE, assertThrows(PlanSharingException.class,
-                () -> sharing.preview(VIEWER, "abcda001-0002-3003-8004-000000000005")).reason());
-        assertEquals(INVALID_REQUEST, assertThrows(PlanSharingException.class,
-                () -> sharing.copy(VIEWER, CODE, "invalid", REQUEST_ID)).reason());
-        assertEquals(INVALID_REQUEST, assertThrows(PlanSharingException.class,
-                () -> sharing.copy(VIEWER, CODE, REVISION, null)).reason());
-        assertEquals(List.of(), gateway.requests);
+        sharing.generate(null, PLAN_ID);
+        assertEquals(SIGN_IN_REQUIRED, presenter.output);
+        sharing.generate(VIEWER, null);
+        assertEquals(INVALID_REQUEST, presenter.output);
+        sharing.revoke(VIEWER, null);
+        assertEquals(INVALID_REQUEST, presenter.output);
+        sharing.preview(VIEWER, "invalid");
+        assertEquals(INVALID_CODE, presenter.output);
+        sharing.preview(VIEWER, null);
+        assertEquals(INVALID_CODE, presenter.output);
+        sharing.preview(VIEWER, "abcda001-0002-3003-8004-000000000005");
+        assertEquals(INVALID_CODE, presenter.output);
+        sharing.copy(VIEWER, CODE, "invalid", REQUEST_ID);
+        assertEquals(INVALID_REQUEST, presenter.output);
+        sharing.copy(VIEWER, CODE, REVISION, null);
+        assertEquals(INVALID_REQUEST, presenter.output);
+        assertTrue(gateway.requests.isEmpty());
+    }
+
+    private static final class RecordingPresenter implements PlanSharingOutputBoundary {
+        private Object output;
+
+        @Override
+        public void showGenerated(PlanSharingGateway.GeneratedCode code) {
+            output = code;
+        }
+
+        @Override
+        public void showRevoked() {
+            output = "revoked";
+        }
+
+        @Override
+        public void showPreview(PlanSharingGateway.Preview preview) {
+            output = preview;
+        }
+
+        @Override
+        public void showSaved(PlanSharingGateway.CopyResult copy) {
+            output = copy;
+        }
+
+        @Override
+        public void showFailure(PlanSharingException.Reason reason) {
+            output = reason;
+        }
     }
 
     private static final class RecordingGateway implements PlanSharingGateway {
         private final List<List<Object>> requests = new ArrayList<>();
-
-        @Override
-        public List<PlanSummary> list(UUID viewer) {
-            requests.add(List.of(viewer));
-            return List.of(new PlanSummary(PLAN_ID, "Push", EXPIRY));
-        }
 
         @Override
         public GeneratedCode generate(UUID viewer, UUID planId) {

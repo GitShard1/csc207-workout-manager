@@ -6,8 +6,6 @@ import java.util.UUID;
 
 /** Account-bound plan sharing operations performed by the plan store. */
 public interface PlanSharingGateway {
-    record PlanSummary(UUID id, String name, Instant shareExpiresAt) { }
-
     record GeneratedCode(String code, Instant expiresAt) { }
 
     record Preview(String name, List<ExerciseTarget> exercises, String revision) {
@@ -19,8 +17,6 @@ public interface PlanSharingGateway {
     record ExerciseTarget(String name, int sets, int reps, Double weight) { }
 
     record CopyResult(UUID id, String name) { }
-
-    List<PlanSummary> list(UUID viewer) throws PlanSharingException;
 
     GeneratedCode generate(UUID viewer, UUID planId) throws PlanSharingException;
 

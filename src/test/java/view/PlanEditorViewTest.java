@@ -1,5 +1,6 @@
 package view;
 
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.plan_editor.CreatePlanController;
@@ -10,6 +11,7 @@ import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.OpenPlanPresenter;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
+import interface_adapter.plans.PlansViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.create_plan.CreatePlanInputData;
 import use_case.create_plan.CreatePlanOutputData;
@@ -97,23 +99,24 @@ class PlanEditorViewTest {
 
     @Test
     void ownedPlanSaveFailureKeepsPlanIdentityAndEditsForRetry() throws Exception {
-        final UUID owner = UUID.randomUUID();
         final var attempts = new AtomicInteger();
+        final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
+        final EditPlanPresenter presenter = new EditPlanPresenter(viewModel, viewManagerModel, responses::publish);
+        final EditPlanController controller = new EditPlanController(input -> {
+            assertEquals(PLAN_ID, input.planId());
+            assertEquals("Edited copy", input.name());
+            assertEquals("0025", input.exercises().getFirst().exerciseId());
+            assertEquals(4, input.exercises().getFirst().sets());
+            if (attempts.getAndIncrement() == 0) {
+                presenter.prepareFailView("Could not save your changes.");
+            } else {
+                presenter.prepareSuccessView(new EditPlanOutputData(input.planId(), input.name(),
+                        List.of(new EditPlanOutputData.ExerciseEntry("0025", "Barbell Bench Press", 4, 8, 60.0))));
+            }
+        });
         onEdt(() -> {
-            view = new PlanEditorView(viewModel, viewManagerModel,
-                    (viewer, planId, name, ids, sets, reps, weights) -> {
-                        assertEquals(owner, viewer);
-                        assertEquals(PLAN_ID, planId);
-                        assertEquals("Edited copy", name);
-                        assertEquals(List.of("0025"), ids);
-                        assertEquals(List.of(4), sets);
-                        if (attempts.getAndIncrement() == 0) {
-                            return new PlanEditorState(null, "", List.of(), "Could not save your changes.");
-                        }
-                        return new PlanEditorState(planId, name, List.of(
-                                new PlanEditorState.ExerciseRow(ids.getFirst(), "Barbell Bench Press", sets.getFirst(),
-                                        reps.getFirst(), weights.getFirst())), null);
-                    }, () -> owner, () -> 0);
+            view = new PlanEditorView(viewModel, new CreatePlanController(request -> { }), controller,
+                    viewManagerModel, responses);
             viewModel.setState(new PlanEditorState(PLAN_ID, "Push Day", List.of(
                     new PlanEditorState.ExerciseRow("0025", "Barbell Bench Press", 3, 8, 60.0)), null));
             viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
@@ -135,7 +138,7 @@ class PlanEditorViewTest {
             assertEquals("Edited copy", viewModel.getState().name());
             assertEquals(2, attempts.get());
             button(view, "Back to Workout Plans").doClick(0);
-            assertEquals(WorkoutPlansView.VIEW_NAME, viewManagerModel.getState());
+            assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
             assertTrue(viewModel.getState().isNewPlan());
         });
     }

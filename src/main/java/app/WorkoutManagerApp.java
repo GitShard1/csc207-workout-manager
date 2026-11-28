@@ -9,6 +9,7 @@ import data_access.SupabasePlanDao;
 import data_access.SupabasePlanSharingDao;
 import data_access.SupabaseProfileDao;
 import entity.User;
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.following.FollowingController;
 import interface_adapter.following.FollowingPresenter;
@@ -19,9 +20,22 @@ import interface_adapter.login.LogInPresenter;
 import interface_adapter.login.LogInViewModel;
 import interface_adapter.logout.LogOutController;
 import interface_adapter.logout.LogOutPresenter;
+import interface_adapter.plan_editor.CreatePlanController;
+import interface_adapter.plan_editor.CreatePlanPresenter;
+import interface_adapter.plan_editor.DeletePlanController;
+import interface_adapter.plan_editor.EditPlanController;
+import interface_adapter.plan_editor.EditPlanPresenter;
+import interface_adapter.plan_editor.OpenPlanController;
+import interface_adapter.plan_editor.OpenPlanPresenter;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plan_sharing.PlanSharingController;
-import interface_adapter.plan_sharing.SharedPlanEditorController;
+import interface_adapter.plan_sharing.PlanSharingPresenter;
+import interface_adapter.plan_sharing.PlanSharingViewModel;
+import interface_adapter.plans.ListPlansController;
+import interface_adapter.plans.ListPlansPresenter;
+import interface_adapter.plans.PlansDeletePlanPresenter;
+import interface_adapter.plans.PlansOpenPlanPresenter;
+import interface_adapter.plans.PlansViewModel;
 import interface_adapter.register.RegisterController;
 import interface_adapter.register.RegisterPresenter;
 import interface_adapter.register.RegisterViewModel;
@@ -29,9 +43,15 @@ import interface_adapter.settings.ChangePasswordController;
 import interface_adapter.settings.ChangePasswordPresenter;
 import interface_adapter.settings.SettingsViewModel;
 import use_case.change_password.ChangePasswordInteractor;
+import use_case.create_plan.CreatePlanInteractor;
+import use_case.delete_plan.DeletePlanInteractor;
+import use_case.edit_plan.EditPlanInteractor;
 import use_case.following.FollowingInteractor;
+import use_case.list_plans.ListPlansInteractor;
 import use_case.login.LogInInteractor;
 import use_case.logout.LogOutInteractor;
+import use_case.open_plan.OpenPlanInteractor;
+import use_case.plan_common.ExerciseLookupDataAccessInterface;
 import use_case.plan_sharing.PlanSharingInteractor;
 import use_case.register.RegisterInteractor;
 import use_case.unfollow_account.UnfollowAccountInteractor;
@@ -40,10 +60,10 @@ import view.HomeView;
 import view.LogInView;
 import view.PlaceholderView;
 import view.PlanEditorView;
+import view.PlansView;
 import view.RegisterView;
 import view.SettingsView;
 import view.ViewManager;
-import view.WorkoutPlansView;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -99,13 +119,6 @@ public final class WorkoutManagerApp {
                 followingInteractor, followingInteractor, followingInteractor,
                 new UnfollowAccountInteractor(session, bookmarks, followingPresenter));
 
-        final PlanEditorViewModel planEditorModel = new PlanEditorViewModel();
-        final PlanSharingController planSharing = new PlanSharingController(
-                new PlanSharingInteractor(new SupabasePlanSharingDao(client, session)));
-        final SharedPlanEditorController sharedPlanEditor =
-                new SharedPlanEditorController(new SupabasePlanDao(client, session), session);
-        final Supplier<UUID> currentUser = () -> session.currentUser().map(User::getUserID).orElse(null);
-
         // Change Password (#22)
         final SettingsViewModel settingsViewModel = new SettingsViewModel();
         final ChangePasswordController changePassword = new ChangePasswordController(new ChangePasswordInteractor(
@@ -119,12 +132,7 @@ public final class WorkoutManagerApp {
 
         // Sidebar buttons show in this order, each labelled with its screen's TITLE
         views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, new HomeView(homeViewModel, logOut));
-        views.addSignedInView(WorkoutPlansView.VIEW_NAME, WorkoutPlansView.VIEW_NAME,
-                new WorkoutPlansView(planSharing, sharedPlanEditor::open, planEditorModel, viewManagerModel,
-                        currentUser, session::generation));
-        views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, WorkoutPlansView.VIEW_NAME,
-                new PlanEditorView(planEditorModel, viewManagerModel, sharedPlanEditor::save,
-                        currentUser, session::generation));
+        addPlanViews(client, session, viewManagerModel, views);
         views.addSignedInView("Progress History", "Progress History", new PlaceholderView("Progress History"));
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
@@ -139,5 +147,36 @@ public final class WorkoutManagerApp {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         logInView.focusFirstField();
+    }
+
+    private static void addPlanViews(SupabaseClient client, InMemorySessionStore session,
+                                     ViewManagerModel navigation, ViewManager views) {
+        final SupabasePlanDao plans = new SupabasePlanDao(client, session);
+        final PlansViewModel plansModel = new PlansViewModel();
+        final PlanEditorViewModel editorModel = new PlanEditorViewModel();
+        final PlanSharingViewModel sharingModel = new PlanSharingViewModel();
+        final PageResponses responses = new PageResponses(session::generation, session::runForGeneration);
+        final Supplier<UUID> currentUser = () -> session.currentUser().map(User::getUserID).orElse(null);
+        final ListPlansController list = new ListPlansController(
+                new ListPlansInteractor(plans, session, new ListPlansPresenter(plansModel, responses::publish)));
+        final OpenPlanPresenter openEditor = new OpenPlanPresenter(editorModel, navigation);
+        final OpenPlanController open = new OpenPlanController(new OpenPlanInteractor(plans, session,
+                new PlansOpenPlanPresenter(openEditor, plansModel, responses::publish)));
+        final DeletePlanController delete = new DeletePlanController(
+                new DeletePlanInteractor(plans, session, new PlansDeletePlanPresenter(plansModel, responses::publish)));
+        // The editor can reuse saved exercise metadata. Selecting new exercises needs the catalog integration.
+        final ExerciseLookupDataAccessInterface catalog = exerciseId -> null;
+        final CreatePlanController create = new CreatePlanController(new CreatePlanInteractor(plans, catalog, session,
+                new CreatePlanPresenter(editorModel, navigation, responses::publish, PlansViewModel.VIEW_NAME)));
+        final EditPlanController edit = new EditPlanController(new EditPlanInteractor(plans, catalog, session,
+                new EditPlanPresenter(editorModel, navigation, responses::publish)));
+        final PlanSharingController share = new PlanSharingController(
+                new PlanSharingInteractor(new SupabasePlanSharingDao(client, session),
+                        new PlanSharingPresenter(sharingModel, responses)));
+        views.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE,
+                new PlansView(plansModel, list, open, delete, editorModel, navigation,
+                        share, sharingModel, responses, currentUser));
+        views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
+                new PlanEditorView(editorModel, create, edit, navigation, responses));
     }
 }

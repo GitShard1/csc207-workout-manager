@@ -52,22 +52,15 @@ final class SupabasePlanSharingDaoTest {
     }
 
     @Test
-    void listsGeneratesAndRevokesAsThePlanOwner() throws Exception {
-        server.enqueue(200, """
-                [{"id":"%s","name":"Push","share_expires_at":null},
-                 {"id":"%s","name":"Legs","share_expires_at":"%s"}]
-                """.formatted(PLAN_ID, COPY_ID, EXPIRY_JSON));
+    void generatesAndRevokesAsThePlanOwner() throws Exception {
         server.enqueue(200, """
                 {"status":"generated","code":"%s","expires_at":"%s"}
                 """.formatted(CODE, EXPIRY_JSON));
         server.enqueue(200, "{\"status\":\"revoked\"}");
 
-        assertEquals(List.of(new PlanSharingGateway.PlanSummary(PLAN_ID, "Push", null),
-                new PlanSharingGateway.PlanSummary(COPY_ID, "Legs", EXPIRY)), dao.list(OWNER.getUserID()));
         assertEquals(new PlanSharingGateway.GeneratedCode(CODE, EXPIRY), dao.generate(OWNER.getUserID(), PLAN_ID));
         dao.revoke(OWNER.getUserID(), PLAN_ID);
 
-        assertEquals(new JsonObject(), expectCall("list_owned_workout_plans", "owner.token"));
         assertEquals(PLAN_ID.toString(), expectCall("generate_workout_plan_share", "owner.token")
                 .get("plan_id").getAsString());
         assertEquals(PLAN_ID.toString(), expectCall("revoke_workout_plan_share", "owner.token")
@@ -107,7 +100,7 @@ final class SupabasePlanSharingDaoTest {
         signIn(RECIPIENT, "recipient.token");
 
         assertEquals(SIGN_IN_REQUIRED,
-                assertThrows(PlanSharingException.class, () -> dao.list(OWNER.getUserID())).reason());
+                assertThrows(PlanSharingException.class, () -> dao.generate(OWNER.getUserID(), PLAN_ID)).reason());
         assertEquals(SIGN_IN_REQUIRED, assertThrows(PlanSharingException.class,
                 () -> dao.copy(OWNER.getUserID(), CODE, REVISION, REQUEST_ID)).reason());
         assertNull(server.unexpectedCall());

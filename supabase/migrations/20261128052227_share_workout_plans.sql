@@ -47,21 +47,6 @@ as $$
         pg_catalog.jsonb_build_array(plan_name, exercises)::text, 'UTF8')), 'hex');
 $$;
 
-create function workout_share_private.list_owned_workout_plans()
-returns jsonb
-language sql
-security definer
-set search_path = ''
-as $$
-    select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-        'id', plan.id, 'name', plan.name, 'share_expires_at', share.expires_at)
-        order by pg_catalog.lower(plan.name), plan.id), '[]'::jsonb)
-    from public.workout_plans as plan
-    left join workout_share_private.shares as share
-        on share.plan_id = plan.id and share.expires_at > pg_catalog.statement_timestamp()
-    where plan.owner_id = (select auth.uid()) and not plan.is_preset;
-$$;
-
 create function workout_share_private.generate_workout_plan_share(plan_id uuid)
 returns jsonb
 language plpgsql
@@ -221,13 +206,6 @@ end;
 $$;
 
 -- Public wrappers run with invoker rights. Only the private helpers can cross plan RLS for a valid code.
-create function public.list_owned_workout_plans()
-returns jsonb
-language sql
-security invoker
-set search_path = ''
-as $$ select workout_share_private.list_owned_workout_plans(); $$;
-
 create function public.generate_workout_plan_share(plan_id uuid)
 returns jsonb
 language sql
@@ -257,17 +235,14 @@ set search_path = ''
 as $$ select workout_share_private.copy_shared_workout_plan($1, $2, $3); $$;
 
 revoke execute on all functions in schema workout_share_private from public, anon, authenticated, service_role;
-grant execute on function workout_share_private.list_owned_workout_plans(),
-    workout_share_private.generate_workout_plan_share(uuid), workout_share_private.revoke_workout_plan_share(uuid),
+grant execute on function workout_share_private.generate_workout_plan_share(uuid), workout_share_private.revoke_workout_plan_share(uuid),
     workout_share_private.preview_shared_workout_plan(text),
     workout_share_private.copy_shared_workout_plan(text, text, uuid) to authenticated;
 
-revoke all on function public.list_owned_workout_plans(),
-    public.generate_workout_plan_share(uuid), public.revoke_workout_plan_share(uuid),
+revoke all on function public.generate_workout_plan_share(uuid), public.revoke_workout_plan_share(uuid),
     public.preview_shared_workout_plan(text), public.copy_shared_workout_plan(text, text, uuid)
     from public, anon, authenticated, service_role;
-grant execute on function public.list_owned_workout_plans(),
-    public.generate_workout_plan_share(uuid), public.revoke_workout_plan_share(uuid),
+grant execute on function public.generate_workout_plan_share(uuid), public.revoke_workout_plan_share(uuid),
     public.preview_shared_workout_plan(text), public.copy_shared_workout_plan(text, text, uuid) to authenticated;
 
 commit;
