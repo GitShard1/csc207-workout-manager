@@ -252,7 +252,7 @@ The user opens a friend's profile and copies one of their plans. The system save
 
 | Team Member | MVP Use Case |
 |-------------|--------------|
-| Jirat | Change Password, List Workout Plans |
+| Jirat | Change Password (User Settings), List Workout Plans, Dashboard |
 | Demeng | Register an Account, Log In, Log Out |
 | Eric | Follow Accounts |
 | David | Find an Exercise |
