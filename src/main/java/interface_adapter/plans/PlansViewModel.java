@@ -15,4 +15,9 @@ public class PlansViewModel extends ViewModel<PlansState> {
     public PlansViewModel() {
         super(VIEW_NAME, PlansState.empty());
     }
+
+    /** Shared by the presenters used on this page: keeps the listed plans and adds the error. */
+    public void showError(String error) {
+        setState(new PlansState(getState().getPlans(), error));
+    }
 }

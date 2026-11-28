@@ -30,8 +30,7 @@ public class ListPlansPresenter implements ListPlansOutputBoundary {
 
     @Override
     public void prepareFailView(String errorMessage) {
-        // Keep whatever was listed before, just show the error
-        plansViewModel.setState(new PlansState(plansViewModel.getState().getPlans(), errorMessage));
+        plansViewModel.showError(errorMessage);
     }
 
     private static String exerciseCountText(int count) {

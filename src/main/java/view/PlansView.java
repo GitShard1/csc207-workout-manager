@@ -25,7 +25,9 @@ import java.util.List;
 
 /**
  * The View for Workout Plans: lists the user's plans (List Plans).
- * New / Edit / Delete on a plan run Amgalan's plan use cases, this page just starts them.
+ * New / Edit / Delete on a plan run Amgalan's plan use cases, this page just starts them. The Open and Delete
+ * controllers should be wired with {@code PlansOpenPlanPresenter} and {@code PlansDeletePlanPresenter}, so their
+ * failures show on this page.
  */
 public final class PlansView extends JPanel {
     private final DefaultListModel<String> listModel = new DefaultListModel<>();
@@ -87,11 +89,7 @@ public final class PlansView extends JPanel {
             final int answer = JOptionPane.showConfirmDialog(this, "Delete \"" + selected.getName() + "\"?",
                     "Delete plan", JOptionPane.OK_CANCEL_OPTION);
             if (answer == JOptionPane.OK_OPTION) {
-                // Then reload, so the deleted plan leaves the list
-                run(() -> {
-                    deletePlanController.execute(selected.getPlanId());
-                    listPlansController.execute();
-                });
+                run(() -> deletePlanController.execute(selected.getPlanId()));
             }
         });
 
