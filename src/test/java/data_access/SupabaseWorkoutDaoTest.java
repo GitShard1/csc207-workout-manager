@@ -151,6 +151,14 @@ final class SupabaseWorkoutDaoTest {
     }
 
     @Test
+    void notReachingSupabaseBecomesAStorageFailure() {
+        server.close();
+
+        assertThrows(WorkoutStorageUnavailableException.class, () -> dao.getWorkouts(OWNER_ID));
+        assertThrows(WorkoutStorageUnavailableException.class, () -> dao.save(PUSH_PULL));
+    }
+
+    @Test
     void aBrokenStoredRowBecomesAStorageFailure() {
         server.enqueue(200, "[{\"id\":\"" + UUID.randomUUID() + "\",\"owner_id\":\"" + OWNER_ID
                 + "\",\"plan_id\":\"" + UUID.randomUUID() + "\",\"plan_name\":\"Push Pull\","
