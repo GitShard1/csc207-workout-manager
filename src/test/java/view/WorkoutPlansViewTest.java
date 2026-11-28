@@ -16,6 +16,7 @@ import use_case.plan_sharing.PlanSharingInteractor;
 import javax.swing.JButton;
 import javax.swing.JList;
 import javax.swing.JTable;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -67,23 +68,47 @@ class WorkoutPlansViewTest {
     }
 
     @Test
-    void opensFromHomeAndReturnsThroughTheNormalViewManager() throws Exception {
+    void opensFromTheSidebarAndKeepsItVisibleWhileEditing() throws Exception {
+        final var manager = new AtomicReference<ViewManager>();
+        final var planEditor = new AtomicReference<PlanEditorView>();
         onEdt(() -> {
-            final HomeView home = new HomeView(new HomeViewModel(), new LogOutController(() -> { }), navigation);
+            final HomeView home = new HomeView(new HomeViewModel(), new LogOutController(() -> { }));
             final ViewManager views = new ViewManager(navigation);
-            views.addView(HomeViewModel.VIEW_NAME, home);
-            views.addView(WorkoutPlansView.VIEW_NAME, view);
-            button(home, "Workout Plans").doClick(0);
+            final PlanEditorView editorView = new PlanEditorView(editor, navigation,
+                    (account, plan, name, ids, sets, reps, weights) -> editor.getState(), viewer::get, session::get);
+            manager.set(views);
+            planEditor.set(editorView);
+            views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, home);
+            views.addSignedInView(WorkoutPlansView.VIEW_NAME, WorkoutPlansView.VIEW_NAME, view);
+            views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, WorkoutPlansView.VIEW_NAME, editorView);
+            sidebarButton(views, WorkoutPlansView.VIEW_NAME).doClick(0);
             assertTrue(view.isVisible());
             assertFalse(home.isVisible());
         });
         await(() -> list().getModel().getSize() == 1);
         onEdt(() -> {
-            action("Back to Home").doClick(0);
+            list().setSelectedIndex(0);
+            action("Edit plan").doClick(0);
+        });
+        await(() -> PlanEditorViewModel.VIEW_NAME.equals(navigation.getState()));
+        onEdt(() -> {
+            assertTrue(planEditor.get().isVisible());
+            assertTrue(sidebarButton(manager.get(), WorkoutPlansView.VIEW_NAME).isSelected());
+            sidebarButton(manager.get(), WorkoutPlansView.VIEW_NAME).doClick(0);
+            assertTrue(view.isVisible());
+            assertFalse(planEditor.get().isVisible());
+        });
+        await(() -> list().getModel().getSize() == 1);
+        onEdt(() -> {
+            sidebarButton(manager.get(), HomeViewModel.TITLE).doClick(0);
             assertEquals(HomeViewModel.VIEW_NAME, navigation.getState());
             assertFalse(view.isVisible());
             assertEquals(0, list().getModel().getSize());
         });
+    }
+
+    private static JToggleButton sidebarButton(ViewManager views, String title) {
+        return find(views, JToggleButton.class, button -> title.equals(button.getText()));
     }
 
     @Test

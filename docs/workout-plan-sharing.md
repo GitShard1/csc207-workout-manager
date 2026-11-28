@@ -2,7 +2,7 @@
 
 ## Desktop use
 
-1. Sign in and open **Workout Plans**. Select one of your saved plans and generate a share code.
+1. Sign in and open **Workout Plans** from the sidebar. Select one of your saved plans and generate a share code.
 2. Send the code to the recipient. A forwarded code works for any signed-in account and opens only the selected plan. Each code lasts seven days.
 3. The recipient signs in, opens **Workout Plans**, enters the code, and previews the exercises, sets, reps, and optional weights. Choose **Save copy** to create a plan in their own list.
 4. Open the new plan to edit its name, exercise order, or targets. The source and the recipient's copy are separate plans.

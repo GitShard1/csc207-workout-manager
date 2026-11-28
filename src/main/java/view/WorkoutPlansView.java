@@ -1,7 +1,6 @@
 package view;
 
 import interface_adapter.ViewManagerModel;
-import interface_adapter.home.HomeViewModel;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plan_sharing.PlanSharingController;
@@ -96,13 +95,8 @@ public final class WorkoutPlansView extends JPanel {
         content.setResizeWeight(0.5);
         add(content, BorderLayout.CENTER);
 
-        final JPanel bottom = new JPanel(new BorderLayout());
         status.setName("Workout plans status");
-        bottom.add(status, BorderLayout.CENTER);
-        final JButton back = new JButton("Back to Home");
-        back.addActionListener(event -> navigation.setState(HomeViewModel.VIEW_NAME));
-        bottom.add(back, BorderLayout.EAST);
-        add(bottom, BorderLayout.SOUTH);
+        add(status, BorderLayout.SOUTH);
         connectActions();
         updateControls();
     }

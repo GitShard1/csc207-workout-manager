@@ -38,6 +38,7 @@ import use_case.unfollow_account.UnfollowAccountInteractor;
 import view.FollowingView;
 import view.HomeView;
 import view.LogInView;
+import view.PlaceholderView;
 import view.PlanEditorView;
 import view.RegisterView;
 import view.SettingsView;
@@ -115,14 +116,20 @@ public final class WorkoutManagerApp {
         final LogInView logInView = new LogInView(logInViewModel, logIn, viewManagerModel);
         views.addView(LogInViewModel.VIEW_NAME, logInView);
         views.addView(RegisterViewModel.VIEW_NAME, new RegisterView(registerViewModel, register, viewManagerModel));
-        views.addView(HomeViewModel.VIEW_NAME, new HomeView(homeViewModel, logOut, viewManagerModel));
-        views.addView(FollowingViewModel.VIEW_NAME, new FollowingView(followingViewModel, following, viewManagerModel));
-        views.addView(WorkoutPlansView.VIEW_NAME, new WorkoutPlansView(planSharing, sharedPlanEditor::open,
-                planEditorModel, viewManagerModel, currentUser, session::generation));
-        views.addView(PlanEditorViewModel.VIEW_NAME, new PlanEditorView(planEditorModel, viewManagerModel,
-                sharedPlanEditor::save, currentUser, session::generation));
-        views.addView(SettingsViewModel.VIEW_NAME,
-                new SettingsView(settingsViewModel, changePassword, viewManagerModel));
+
+        // Sidebar buttons show in this order, each labelled with its screen's TITLE
+        views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, new HomeView(homeViewModel, logOut));
+        views.addSignedInView(WorkoutPlansView.VIEW_NAME, WorkoutPlansView.VIEW_NAME,
+                new WorkoutPlansView(planSharing, sharedPlanEditor::open, planEditorModel, viewManagerModel,
+                        currentUser, session::generation));
+        views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, WorkoutPlansView.VIEW_NAME,
+                new PlanEditorView(planEditorModel, viewManagerModel, sharedPlanEditor::save,
+                        currentUser, session::generation));
+        views.addSignedInView("Progress History", "Progress History", new PlaceholderView("Progress History"));
+        views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
+                new FollowingView(followingViewModel, following, viewManagerModel));
+        views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE,
+                new SettingsView(settingsViewModel, changePassword));
 
         final JFrame frame = new JFrame("Workout Manager");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

@@ -56,3 +56,10 @@ node supabase/tests/workout_plan_sharing_concurrency.mjs
 For the concurrency test, keep `TEST_DATABASE_URL` set to a direct connection or session pooler for the disposable database. The runner uses Node.js and separate `psql` sessions to verify that requests overlap before releasing the first transaction. It removes its seeded accounts and plans on exit.
 
 Record the tested commit, migration IDs, JDK and database versions, checks run, and assertion results. Use sanitized screenshots or reports if needed. Omit passwords, access tokens, and raw share codes.
+
+## Log a Workout
+
+- `use_case.workout_common.WorkoutFixtures` holds the shared test data for the workout use cases: a user, bench press and squat, the Push Day, starter and someone else's plans, and builders for earlier workouts and logged exercises.
+- `StartWorkoutInteractorTest` and `FinishWorkoutInteractorTest` use in-memory plan and workout DAOs and a recording presenter. They check ownership, starter plans, last time's sets and date, skipped exercises, invalid sets, personal records, and failures to load or save.
+- The controller and presenter tests check the use-case input and the resulting view states, including the discard prompt and what stays on screen after an error.
+- `LogWorkoutViewTest` and `WorkoutSummaryViewTest` use real Swing controls with the real presenters and scripted use cases. They check ticking and locking sets, the rest timer, adding and removing sets, switching exercises, finishing, discarding, and the summary.
