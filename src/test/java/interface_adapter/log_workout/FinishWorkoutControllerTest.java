@@ -3,8 +3,8 @@ package interface_adapter.log_workout;
 import org.junit.jupiter.api.Test;
 import use_case.finish_workout.FinishWorkoutInputBoundary;
 import use_case.finish_workout.FinishWorkoutInputData;
-import use_case.workout_common.SetEntry;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,17 +16,17 @@ class FinishWorkoutControllerTest {
     private final UUID planId = UUID.randomUUID();
 
     @Test
-    void entriesAndSetsArriveInOrderTest() {
+    void tickedSetsArriveInOrderWithTheirRowNumbersTest() {
         controller.execute(planId, List.of("0025", "0043"),
-                List.of(List.of(60.0, 62.5), List.of(100.0)),
-                List.of(List.of(8, 6), List.of(5)));
+                List.of(Arrays.asList(60.0, null, 62.5), List.of(100.0)),
+                List.of(Arrays.asList(8, null, 6), List.of(5)));
 
         assertEquals(new FinishWorkoutInputData(planId, List.of(
                 new FinishWorkoutInputData.ExerciseEntry("0025", List.of(
-                        new SetEntry(60.0, 8),
-                        new SetEntry(62.5, 6))),
+                        new FinishWorkoutInputData.CompletedSet(1, 60.0, 8),
+                        new FinishWorkoutInputData.CompletedSet(3, 62.5, 6))),
                 new FinishWorkoutInputData.ExerciseEntry("0043", List.of(
-                        new SetEntry(100.0, 5))))), interactor.inputData);
+                        new FinishWorkoutInputData.CompletedSet(1, 100.0, 5))))), interactor.inputData);
     }
 
     @Test

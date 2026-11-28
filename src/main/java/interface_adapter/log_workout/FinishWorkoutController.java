@@ -2,7 +2,6 @@ package interface_adapter.log_workout;
 
 import use_case.finish_workout.FinishWorkoutInputBoundary;
 import use_case.finish_workout.FinishWorkoutInputData;
-import use_case.workout_common.SetEntry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +14,10 @@ public class FinishWorkoutController {
         this.interactor = interactor;
     }
 
+    /**
+     * Sends the workout to be saved. {@code weights} and {@code reps} have one list per exercise, with one entry per
+     * set row on screen, in order. A row that wasn't ticked has a null weight and reps and isn't sent.
+     */
     public void execute(UUID planId, List<String> exerciseIds, List<List<Double>> weights,
                         List<List<Integer>> reps) {
         final ArrayList<FinishWorkoutInputData.ExerciseEntry> exerciseEntries = new ArrayList<>();
@@ -25,13 +28,16 @@ public class FinishWorkoutController {
         }
 
         for (int i = 0; i < listSize; i++) {
-            final ArrayList<SetEntry> setEntries = new ArrayList<>();
+            final ArrayList<FinishWorkoutInputData.CompletedSet> completedSets = new ArrayList<>();
             final List<Double> exerciseWeights = weights.get(i);
             final List<Integer> exerciseReps = reps.get(i);
             for (int j = 0; j < exerciseWeights.size(); j++) {
-                setEntries.add(new SetEntry(exerciseWeights.get(j), exerciseReps.get(j)));
+                final Double weight = exerciseWeights.get(j);
+                if (weight != null) {
+                    completedSets.add(new FinishWorkoutInputData.CompletedSet(j + 1, weight, exerciseReps.get(j)));
+                }
             }
-            exerciseEntries.add(new FinishWorkoutInputData.ExerciseEntry(exerciseIds.get(i), setEntries));
+            exerciseEntries.add(new FinishWorkoutInputData.ExerciseEntry(exerciseIds.get(i), completedSets));
         }
 
         interactor.execute(new FinishWorkoutInputData(planId, exerciseEntries));

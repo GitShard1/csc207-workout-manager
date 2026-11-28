@@ -10,7 +10,6 @@ import entity.WorkoutPlan;
 import use_case.account.CurrentUserDataAccessInterface;
 import use_case.plan_common.PlanStorageUnavailableException;
 import use_case.workout_common.SetEntries;
-import use_case.workout_common.SetEntry;
 import use_case.workout_common.SetInputValidator;
 import use_case.workout_common.WorkoutPlanAccessValidator;
 import use_case.workout_common.WorkoutStorageUnavailableException;
@@ -97,8 +96,8 @@ public class FinishWorkoutInteractor implements FinishWorkoutInputBoundary {
             }
 
             final ArrayList<ExerciseSet> exerciseSets = new ArrayList<>();
-            for (SetEntry setEntry : exerciseEntry.completedSets()) {
-                exerciseSets.add(new ExerciseSet(setEntry.weight(), setEntry.reps()));
+            for (FinishWorkoutInputData.CompletedSet completedSet : exerciseEntry.completedSets()) {
+                exerciseSets.add(new ExerciseSet(completedSet.weight(), completedSet.reps()));
             }
             loggedExercises.add(new LoggedExercise(exercise, exerciseSets));
         }
@@ -142,17 +141,15 @@ public class FinishWorkoutInteractor implements FinishWorkoutInputBoundary {
     }
 
     /**
-     Checks every completed set, in order. Returns the first problem as "Exercise n, set m: problem", counting
-     both from 1, or empty string when every set is correct.
+     Checks every completed set, in order. Returns the first problem as "Exercise n, set m: problem", where n counts
+     from 1 and m is the set's number on screen, or empty string when every set is correct.
      */
     private String checkSets(List<FinishWorkoutInputData.ExerciseEntry> exercises) {
         for (int i = 0; i < exercises.size(); i++) {
-            final List<SetEntry> sets = exercises.get(i).completedSets();
-            for (int j = 0; j < sets.size(); j++) {
-                SetEntry currentSet = sets.get(j);
+            for (FinishWorkoutInputData.CompletedSet currentSet : exercises.get(i).completedSets()) {
                 String errorMessage = SetInputValidator.checkSet(currentSet.weight(), currentSet.reps());
                 if (!errorMessage.isBlank()) {
-                    return "Exercise " + (i + 1) + ", set " + (j + 1) + ": " + errorMessage;
+                    return "Exercise " + (i + 1) + ", set " + currentSet.setNumber() + ": " + errorMessage;
                 }
             }
         }

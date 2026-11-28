@@ -1,7 +1,5 @@
 package use_case.finish_workout;
 
-import use_case.workout_common.SetEntry;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -19,9 +17,16 @@ public record FinishWorkoutInputData(UUID planId, List<ExerciseEntry> exercises)
     }
 
     /** One exercise row from the workout screen, with only the sets that were ticked as done. */
-    public record ExerciseEntry(String exerciseId, List<SetEntry> completedSets) {
+    public record ExerciseEntry(String exerciseId, List<CompletedSet> completedSets) {
         public ExerciseEntry {
             completedSets = copyOrEmpty(completedSets);
         }
+    }
+
+    /**
+     * One ticked set. {@code setNumber} is its row on the workout screen, counting from 1, so an error can name the
+     * row the user sees even when earlier rows weren't ticked.
+     */
+    public record CompletedSet(int setNumber, double weight, int reps) {
     }
 }

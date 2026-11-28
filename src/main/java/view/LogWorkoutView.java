@@ -425,10 +425,9 @@ public class LogWorkoutView extends JPanel {
             final ArrayList<Double> exerciseWeights = new ArrayList<>();
             final ArrayList<Integer> exerciseReps = new ArrayList<>();
             for (int row = 0; row < model.getRowCount(); row++) {
-                if (Boolean.TRUE.equals(model.getValueAt(row, DONE_COLUMN))) {
-                    exerciseWeights.add((Double) model.getValueAt(row, WEIGHT_COLUMN));
-                    exerciseReps.add((Integer) model.getValueAt(row, REPS_COLUMN));
-                }
+                final boolean done = Boolean.TRUE.equals(model.getValueAt(row, DONE_COLUMN));
+                exerciseWeights.add(done ? (Double) model.getValueAt(row, WEIGHT_COLUMN) : null);
+                exerciseReps.add(done ? (Integer) model.getValueAt(row, REPS_COLUMN) : null);
             }
             exerciseIds.add(exerciseRows.get(i).exerciseId());
             weights.add(exerciseWeights);
@@ -460,6 +459,10 @@ public class LogWorkoutView extends JPanel {
                 "Discard workout", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
+    void showStartError(String error) {
+        JOptionPane.showMessageDialog(this, error, "Couldn't start workout", JOptionPane.ERROR_MESSAGE);
+    }
+
     boolean isTimerRunning() {
         return timer.isRunning();
     }
@@ -473,7 +476,14 @@ public class LogWorkoutView extends JPanel {
         }
 
         if (state.error() != null) {
-            status.setText("Error: " + state.error());
+            // Start Workout fails while the user is still on the screen they started from, so the status line
+            // here wouldn't be seen
+            if (LogWorkoutViewModel.VIEW_NAME.equals(viewManagerModel.getState())) {
+                status.setText("Error: " + state.error());
+            }
+            else {
+                showStartError(state.error());
+            }
             return;
         }
 

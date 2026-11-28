@@ -58,9 +58,14 @@ class FinishWorkoutInteractorTest {
         finish(pushDay.getWorkoutPlanID(), List.of(exercises));
     }
 
-    private static FinishWorkoutInputData.ExerciseEntry entry(String exerciseId,
-                                                              SetEntry... sets) {
-        return new FinishWorkoutInputData.ExerciseEntry(exerciseId, List.of(sets));
+    /** Numbers the sets 1, 2, 3, as if every row on screen was ticked. */
+    private static FinishWorkoutInputData.ExerciseEntry entry(String exerciseId, SetEntry... sets) {
+        final List<FinishWorkoutInputData.CompletedSet> completedSets = new ArrayList<>();
+        for (SetEntry set : sets) {
+            completedSets.add(new FinishWorkoutInputData.CompletedSet(completedSets.size() + 1, set.weight(),
+                    set.reps()));
+        }
+        return new FinishWorkoutInputData.ExerciseEntry(exerciseId, completedSets);
     }
 
     private static SetEntry set(double weight, int reps) {
@@ -247,8 +252,9 @@ class FinishWorkoutInteractorTest {
     }
 
     @Test
-    void failureInvalidSetCountsFromOneTest() {
-        finishPushDay(entry("0025", set(62.5, 8), set(62.5, 8), set(62.5, 0)));
+    void failureInvalidSetNamesItsRowOnScreenTest() {
+        finishPushDay(new FinishWorkoutInputData.ExerciseEntry("0025",
+                List.of(new FinishWorkoutInputData.CompletedSet(3, 62.5, 0))));
 
         assertEquals("Exercise 1, set 3: Reps must be at least 1.", presenter.error);
         assertNothingSaved();

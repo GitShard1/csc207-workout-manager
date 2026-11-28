@@ -20,6 +20,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import java.awt.Container;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -64,6 +65,7 @@ class LogWorkoutViewTest {
     private int finishAsked;
     private int discardAsked;
     private int discardEmptyAsked;
+    private final List<String> startErrors = new ArrayList<>();
     private LogWorkoutView view;
 
     private void build() throws Exception {
@@ -84,6 +86,11 @@ class LogWorkoutViewTest {
             boolean confirmDiscardEmpty() {
                 discardEmptyAsked++;
                 return discardEmptyConfirmed;
+            }
+
+            @Override
+            void showStartError(String error) {
+                startErrors.add(error);
             }
         });
     }
@@ -346,7 +353,7 @@ class LogWorkoutViewTest {
     void finishSendsOnlyTickedSetsTest() throws Exception {
         buildAndLoad();
         onEdt(() -> {
-            tickRows(0, 1);
+            tickRows(0, 2);
             button(view, "Finish & save").doClick(0);
         });
 
@@ -354,8 +361,9 @@ class LogWorkoutViewTest {
 
         assertEquals(1, finishAsked);
         assertEquals(new FinishWorkoutInputData(PLAN_ID, List.of(
-                new FinishWorkoutInputData.ExerciseEntry("0025", List.of(new SetEntry(60.0, 8),
-                        new SetEntry(62.5, 6))),
+                new FinishWorkoutInputData.ExerciseEntry("0025", List.of(
+                        new FinishWorkoutInputData.CompletedSet(1, 60.0, 8),
+                        new FinishWorkoutInputData.CompletedSet(3, 60.0, 8))),
                 new FinishWorkoutInputData.ExerciseEntry("0043", List.of()))), finishWorkout.lastInput);
         assertEquals(LogWorkoutState.empty(), viewModel.getState());
         assertEquals(WorkoutSummaryViewModel.VIEW_NAME, viewManagerModel.getState());
@@ -363,6 +371,15 @@ class LogWorkoutViewTest {
             assertEquals(0, table().getModel().getRowCount());
             assertFalse(view.isTimerRunning());
         });
+    }
+
+    @Test
+    void startErrorFromAnotherScreenShowsADialogTest() throws Exception {
+        build();
+        onEdt(() -> startPresenter.prepareFailView("Plan not found."));
+
+        assertEquals(List.of("Plan not found."), startErrors);
+        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
