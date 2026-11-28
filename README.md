@@ -204,6 +204,21 @@ A new personal record is a heavier weight than the user has lifted for that exer
 
 The user views their past workouts, newest first, and opens one to see its sets. Their profile shows total workouts and their heaviest lift for each exercise.
 
+### View Exercise Progress
+
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Progress History.
+
+**Success outcome:** The user can see the heaviest completed set, in kilograms, for each day they logged their selected exercise.
+
+1. The system loads the user's saved workouts and lists the exercises they have logged.
+2. The system shows progress for the first exercise. The user can select another exercise to see its progress.
+3. If the user logged the same exercise more than once on a date, the system shows the heaviest set from that date.
+
+**Extensions**
+
+- If the user has no completed sets, the system explains how to start seeing progress.
+- If history cannot be loaded, the system explains the failure and lets the user retry.
+
 ### Follow an Account
 
 The actor is a signed-in user. The use case starts when the user opens Following from the sidebar.
@@ -421,3 +436,14 @@ You can also open `pom.xml` as a Maven project in your IDE and run `app.WorkoutM
 - Interactors that need the signed-in user depend on `use_case.account.CurrentUserDataAccessInterface`, which `InMemorySessionStore` implements.
 - Supabase DAOs send the session token as the bearer token so row-level security applies. Following uses `InMemorySessionStore.accessTokenFor(viewerId)` to bind each request to the account the interactor checked.
 - A new screen gets a view model extending `interface_adapter.ViewModel` and is registered with `ViewManager.addView`. Presenters open it by setting `ViewManagerModel`'s state to its view name.
+
+### Exercise progress integration
+
+The Progress History placeholder is the app's entry point for **View Exercise Progress**. Once the saved-workout DAO
+is available, assemble the controller, interactor, presenter, view model, and view in
+[`WorkoutManagerApp`](src/main/java/app/WorkoutManagerApp.java). Pass the session and `dao::getWorkouts` to the interactor
+and register the view with `ViewManager.addSignedInView` in place of the placeholder entry.
+
+For the persistence demo, log the same exercise on two dates, including two sessions on one date. Confirm that the
+chart shows the heaviest set per date after signing out and signing back in. Sign in as another user and verify that
+the first user's points are absent.

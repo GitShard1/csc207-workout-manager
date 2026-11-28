@@ -38,3 +38,16 @@ psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/following_priv
 - `StartWorkoutInteractorTest` and `FinishWorkoutInteractorTest` use in-memory plan and workout DAOs and a recording presenter. They check ownership, starter plans, last time's sets and date, skipped exercises, invalid sets, personal records, and failures to load or save.
 - The controller and presenter tests check the use-case input and the resulting view states, including the discard prompt and what stays on screen after an error.
 - `LogWorkoutViewTest` and `WorkoutSummaryViewTest` use real Swing controls with the real presenters and scripted use cases. They check ticking and locking sets, the rest timer, adding and removing sets, switching exercises, finishing, discarding, and the summary.
+
+## View Exercise Progress
+
+- `ViewExerciseProgressInteractorTest` uses the shared workout fixtures and an in-memory reader. It checks the signed-in owner, storage failure, empty history, exercise identity, daily maxima, ordering, and zero-weight sets.
+- `ExerciseProgressAdaptersTest` checks request IDs, formatted exercise labels, and how the view model discards stale outcomes.
+- `ExerciseProgressViewTest` opens the real Swing card from the sidebar and runs the real use case. It checks exercise selection, refresh, retry, and sign-out. Two latch-controlled tests let the first account's request finish after the second account's chart has loaded.
+- `ExerciseProgressChartTest` paints off-screen and checks marker placement for a single date, a flat series, and uneven calendar spacing.
+
+Run the graph suite with JDK 25 using the following command (use `./mvnw.cmd` on Windows).
+
+```sh
+./mvnw -Dtest=ViewExerciseProgressInteractorTest,ExerciseProgressAdaptersTest,ExerciseProgressViewTest,ExerciseProgressChartTest test
+```
