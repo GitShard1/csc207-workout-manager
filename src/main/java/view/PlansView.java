@@ -38,10 +38,14 @@ public final class PlansView extends JPanel {
     // The plans currently listed, in the same order as the list rows (to get a row's plan id)
     private List<PlansState.PlanItem> shownPlans = List.of();
 
+    private final ListPlansController listPlansController;
+    private final PageCalls calls;
+
     public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
                      OpenPlanController openPlanController, DeletePlanController deletePlanController,
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel) {
         super(new BorderLayout(0, 8));
+        this.listPlansController = listPlansController;
         setBorder(new EmptyBorder(16, 20, 16, 20));
 
         final JPanel header = new JPanel();
@@ -93,24 +97,27 @@ public final class PlansView extends JPanel {
 
         planList.addListSelectionListener(event -> updateButtons());
 
-        // Reload the list every time the page is opened, so it's never out of date
-        viewManagerModel.addPropertyChangeListener(event -> {
-            if (PlansViewModel.VIEW_NAME.equals(event.getNewValue())) {
-                SwingThreads.onEdt(() -> run(listPlansController::execute));
-            }
-        });
+        // Load the list every time the page opens, and clear it when left so the next account never sees it
+        calls = new PageCalls(PlansViewModel.VIEW_NAME, viewManagerModel, this::setBusy,
+                this::loadPlans,
+                () -> plansViewModel.setState(PlansState.empty()),
+                () -> plansViewModel.setState(PlansState.empty()));
 
-        plansViewModel.addPropertyChangeListener(event ->
-                SwingThreads.onEdt(() -> render((PlansState) event.getNewValue())));
+        plansViewModel.addPropertyChangeListener(event -> SwingThreads.onEdt(() -> {
+            if (calls.acceptsResults()) {
+                render((PlansState) event.getNewValue());
+            }
+        }));
         render(plansViewModel.getState());
     }
 
-    /** Runs controller calls off the Swing thread (they go over the network), with the page disabled meanwhile. */
-    private void run(Runnable calls) {
-        setBusy(true);
+    private void loadPlans() {
+        calls.load(() -> run(listPlansController::execute));
+    }
 
-        SwingThreads.inBackground(calls,
-                () -> error.setText("Something went wrong. Please try again."), () -> setBusy(false));
+    /** Runs controller calls off the Swing thread (they go over the network), with the page disabled meanwhile. */
+    private void run(Runnable controllerCalls) {
+        calls.run(controllerCalls, () -> error.setText("Something went wrong. Please try again."));
     }
 
     private void render(PlansState state) {
