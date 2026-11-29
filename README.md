@@ -51,15 +51,15 @@ As a signed-in user, I want to follow accounts by username and remove bookmarks 
 
 ### User Story 8
 
-*Planned.* As a user, I want to be able to respond to friend requests so I can choose whether I want to stay in touch or not.
+As a signed-in user, I want to share one workout plan by code so another signed-in user can preview it and save their own copy.
 
 ### User Story 9
 
-*Planned.* As a user, I want to copy my friend's workout plans so I can do the same exercises as my friends.
+As a user, I want to change my password and other account settings so that my account stays up to date.
 
 ### User Story 10
 
-As a user, I want to change my password and other account settings so that my account stays up to date.
+As a user, I want to see all my workout plans in one place so I can pick one to start, edit or delete.
 
 ---
 
@@ -131,6 +131,20 @@ As a user, I want to change my password and other account settings so that my ac
 - At step 1, if the user searches without entering anything, the system asks for a name, body part or equipment.
 - At step 2, if nothing matches, the system says so and the user can change the search.
 - At step 2, if the exercise library can't be reached, the system says search is unavailable right now and the user can try again later.
+
+### List Workout Plans
+
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Workout Plans.
+
+**Success outcome:** The user sees each of their plans, sorted by name, with how many exercises it has. Nothing in the system changes.
+
+1. The system loads the user's plans.
+2. The system lists each plan's name and number of exercises.
+3. The user picks a plan to edit or delete it, or chooses New plan (these start the plan use cases below).
+
+**Extensions:**
+- At step 1, if the user has no plans, the list is empty and the system suggests making one.
+- At step 1, if plans can't be reached, the system says so and the user can open the page again to retry.
 
 ### Create a Workout Plan
 
@@ -253,13 +267,13 @@ The actor is a signed-in user with a bookmark in their private Following list. T
 - If the request fails, the app shows a retry message and keeps the bookmark selected.
 - If the user is signed out, the app asks them to sign in and clears the displayed accounts.
 
-### Respond to a Friend Request (Planned)
+### Share a Workout Plan
 
-The user views pending friend requests and accepts or declines each one. Accepting makes the two users friends, so they can see each other's profiles, plans and recent workouts.
+1. Open **Workout Plans** from the sidebar, select a plan you own, and generate a share code.
+2. Send the code to the recipient. Anyone signed in with the code can preview that one plan for seven days.
+3. The recipient enters the code, checks the exercises and targets, and chooses **Save copy**. The new plan appears in their list and is editable independently.
 
-### Copy a Friend's Workout Plan (Planned)
-
-The user opens a friend's profile and copies one of their plans. The system saves an independent copy to the user's own plans, named to show where it came from.
+The code points to the latest saved plan. If it changes during preview, look it up again before copying. Generating a replacement, revoking the code, or deleting the source ends access through that code. Existing copies remain editable. See the [sharing guide](docs/workout-plan-sharing.md) for setup and testing.
 
 ---
 
@@ -267,7 +281,7 @@ The user opens a friend's profile and copies one of their plans. The system save
 
 | Team Member | MVP Use Case |
 |-------------|--------------|
-| Jirat | User Settings & Change Password & Dashboard |
+| Jirat | Change Password (User Settings), List Workout Plans, Dashboard |
 | Demeng | Register an Account, Log In, Log Out |
 | Eric | Follow Accounts |
 | David | Find an Exercise |
@@ -344,20 +358,6 @@ Instance Attributes:
 
 The pair is directional and requires two different accounts. The database stores each pair once.
 
-### FriendRequest (Planned)
-Instance Attributes:
-- FriendReqID (UUID)
-- Sender ID (UUID)
-- Target ID (UUID)
-- Status (RequestStatus enum: PENDING, ACCEPTED, DECLINED, CANCELLED)
-- Created At (Instant)
-
-### Friendship (Planned)
-Instance Attributes:
-- User A (UUID, always the smaller of the two IDs)
-- User B (UUID, always the larger of the two IDs)
-- Since (Instant)
-
 ---
 
 ## API Usage
@@ -367,6 +367,11 @@ Instance Attributes:
 **Documentation:** [Auth](https://supabase.com/docs/guides/auth/passwords), [Data REST API](https://supabase.com/docs/guides/api)
 
 Supabase Auth handles registration, login, logout, and password changes. The `profiles` table stores usernames and display names. Following uses `find_follow_profile` for an exact username lookup and `list_following` for the signed-in owner's bookmarks. Supabase assigns the owner when the app saves a follow and limits reads and deletes to that owner's rows. Unfollow sends both account IDs to target one bookmark. Workout plans are stored one row per plan in `workout_plans`, with each plan's exercises copied into the row, so opening a plan never calls WorkoutX. Supabase assigns each plan's owner, keeps starter plans read-only, and `plan_name_taken` checks the signed-in account's plan names.
+
+Workouts are stored in `workouts` (one in each row):
+
+- Each row keeps its own copy of the exercises and sets, history compatible with renaming or deleting the plan.
+- Only you can see your workouts (LOGGED WORKOUTs, NOT ACTUAL), they can't be changed once saved, they load newest first.
 
 **API Name:** WorkoutX
 
@@ -427,9 +432,10 @@ You can also open `pom.xml` as a Maven project in your IDE and run `app.WorkoutM
 
 - `./mvnw test` checks style and runs the unit tests. `./mvnw verify` also writes a coverage report to `target/site/jacoco/index.html`.
 - GitHub Actions runs the same checks on pull requests and pushes to `main`.
-- Apply the [profile](supabase/migrations/20261123190718_account_profiles.sql), [Following](supabase/migrations/20261124190842_follow_accounts.sql), [Unfollow](supabase/migrations/20261126233716_unfollow_accounts.sql), and [workout plans](supabase/migrations/20261127200000_workout_plans.sql) migrations in that order when setting up a Supabase project. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to use a different project.
+- Apply the [profile](supabase/migrations/20261123190718_account_profiles.sql), [Following](supabase/migrations/20261124190842_follow_accounts.sql), [Unfollow](supabase/migrations/20261126233716_unfollow_accounts.sql), [workout plans](supabase/migrations/20261127200000_workout_plans.sql), [workout plan sharing](supabase/migrations/20261128052227_share_workout_plans.sql), and [workouts](supabase/migrations/20261128150000_workouts.sql) migrations in filename order when setting up a Supabase project. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to use a different project.
 - Following's unit tests use an in-memory DAO. Its HTTP tests use a loopback server. The [SQL privacy suite](supabase/tests/following_privacy.sql) checks ownership and database constraints in a migrated test project.
 - Plan storage's HTTP tests use the same loopback server. The [plan SQL privacy suite](supabase/tests/workout_plans_privacy.sql) checks plan ownership, starter plans, and name rules in a migrated test project.
+- Workout storage's HTTP tests use the same loopback server. The [workout SQL privacy suite](supabase/tests/workouts_privacy.sql) checks that workouts are private to their owner and can't be edited or deleted in a migrated test project.
 
 ### Using the signed-in user
 

@@ -56,7 +56,15 @@ public final class SidebarPanel extends JPanel {
         add(Box.createVerticalStrut(4));
     }
 
-    /** Whether this screen has a sidebar button, i.e. it's a signed-in screen. */
+    void linkDetailView(String viewName, String parentViewName) {
+        final JToggleButton parentButton = buttonsByViewName.get(parentViewName);
+        if (parentButton == null) {
+            throw new IllegalArgumentException("Register the parent sidebar screen before its detail.");
+        }
+        buttonsByViewName.put(viewName, parentButton);
+    }
+
+    /** Whether the screen is associated with a sidebar button. */
     public boolean hasScreen(String viewName) {
         return buttonsByViewName.containsKey(viewName);
     }
