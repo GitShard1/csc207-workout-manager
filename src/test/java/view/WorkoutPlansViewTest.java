@@ -8,6 +8,7 @@ import entity.User;
 import entity.WorkoutPlan;
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.log_workout.StartWorkoutController;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.DeletePlanController;
 import interface_adapter.plan_editor.EditPlanController;
@@ -30,6 +31,7 @@ import use_case.plan_common.PlanStorageUnavailableException;
 import use_case.plan_sharing.PlanSharingException;
 import use_case.plan_sharing.PlanSharingGateway;
 import use_case.plan_sharing.PlanSharingInteractor;
+import use_case.start_workout.StartWorkoutInputData;
 
 import javax.swing.JButton;
 import javax.swing.JList;
@@ -43,6 +45,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -69,6 +72,7 @@ class WorkoutPlansViewTest {
     private final ViewManagerModel navigation = new ViewManagerModel("log in");
     private final PlanEditorViewModel editorModel = new PlanEditorViewModel();
     private final FakeSharing gateway = new FakeSharing();
+    private final List<StartWorkoutInputData> started = new CopyOnWriteArrayList<>();
     private final CountDownLatch openStarted = new CountDownLatch(1);
     private final CountDownLatch releaseOpen = new CountDownLatch(1);
     private boolean pauseOpen;
@@ -98,6 +102,7 @@ class WorkoutPlansViewTest {
             final PlanSharingController controller = new PlanSharingController(new PlanSharingInteractor(
                     gateway, new PlanSharingPresenter(sharingModel, responses)));
             page = new PlansView(plansModel, list, open, new DeletePlanController(input -> { }),
+                    new StartWorkoutController(started::add),
                     editorModel, navigation, controller, sharingModel, responses,
                     () -> sessions.currentUser().map(User::getUserID).orElse(null));
             editor = new PlanEditorView(editorModel, new CreatePlanController(input -> { }),
@@ -154,6 +159,21 @@ class WorkoutPlansViewTest {
             assertEquals(gateway.requests.getFirst(), gateway.copies.keySet().iterator().next());
             button(editor, "Back to Workout Plans").doClick(0);
             assertTrue(page.isVisible());
+        });
+    }
+
+    @Test
+    void startWorkoutNeedsAPlanPickedAndStartsThatPlan() throws Exception {
+        openPlans();
+        onEdt(() -> {
+            assertFalse(action("Start workout").isEnabled());
+            list().setSelectedIndex(0);
+            action("Start workout").doClick(0);
+        });
+        await(() -> !started.isEmpty() && action("Start workout").isEnabled());
+        onEdt(() -> {
+            assertEquals(1, started.size());
+            assertEquals(SOURCE, started.getFirst().planId());
         });
     }
 

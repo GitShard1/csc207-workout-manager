@@ -1,5 +1,7 @@
 package app;
 
+import data_access.CachingExerciseSearch;
+import data_access.InMemoryExerciseSearch;
 import data_access.InMemorySessionStore;
 import data_access.SupabaseAuthDataAccessObject;
 import data_access.SupabaseChangePasswordDataAccessObject;
@@ -8,6 +10,8 @@ import data_access.SupabaseFollowingDao;
 import data_access.SupabasePlanDao;
 import data_access.SupabasePlanSharingDao;
 import data_access.SupabaseProfileDao;
+import data_access.SupabaseWorkoutDao;
+import data_access.WorkoutXExerciseSearch;
 import entity.User;
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
@@ -15,6 +19,13 @@ import interface_adapter.following.FollowingController;
 import interface_adapter.following.FollowingPresenter;
 import interface_adapter.following.FollowingViewModel;
 import interface_adapter.home.HomeViewModel;
+import interface_adapter.home.LoadHomeController;
+import interface_adapter.home.LoadHomePresenter;
+import interface_adapter.log_workout.FinishWorkoutController;
+import interface_adapter.log_workout.FinishWorkoutPresenter;
+import interface_adapter.log_workout.LogWorkoutViewModel;
+import interface_adapter.log_workout.StartWorkoutController;
+import interface_adapter.log_workout.StartWorkoutPresenter;
 import interface_adapter.login.LogInController;
 import interface_adapter.login.LogInPresenter;
 import interface_adapter.login.LogInViewModel;
@@ -39,43 +50,71 @@ import interface_adapter.plans.PlansViewModel;
 import interface_adapter.register.RegisterController;
 import interface_adapter.register.RegisterPresenter;
 import interface_adapter.register.RegisterViewModel;
+import interface_adapter.search_exercises.SearchExercisesController;
+import interface_adapter.search_exercises.SearchExercisesPresenter;
+import interface_adapter.search_exercises.SearchExercisesViewModel;
 import interface_adapter.settings.ChangePasswordController;
 import interface_adapter.settings.ChangePasswordPresenter;
 import interface_adapter.settings.SettingsViewModel;
+import interface_adapter.workout_summary.WorkoutSummaryViewModel;
 import use_case.change_password.ChangePasswordInteractor;
 import use_case.create_plan.CreatePlanInteractor;
 import use_case.delete_plan.DeletePlanInteractor;
 import use_case.edit_plan.EditPlanInteractor;
+import use_case.finish_workout.FinishWorkoutInteractor;
 import use_case.following.FollowingInteractor;
 import use_case.list_plans.ListPlansInteractor;
+import use_case.load_home.LoadHomeInteractor;
 import use_case.login.LogInInteractor;
 import use_case.logout.LogOutInteractor;
 import use_case.open_plan.OpenPlanInteractor;
 import use_case.plan_common.ExerciseLookupDataAccessInterface;
 import use_case.plan_sharing.PlanSharingInteractor;
 import use_case.register.RegisterInteractor;
+import use_case.search_exercises.ExerciseSearchDataAccessInterface;
+import use_case.search_exercises.SearchExercisesInteractor;
+import use_case.start_workout.StartWorkoutInteractor;
 import use_case.unfollow_account.UnfollowAccountInteractor;
+import view.ExerciseLibraryView;
 import view.FollowingView;
 import view.HomeView;
 import view.LogInView;
+import view.LogWorkoutView;
 import view.PlaceholderView;
 import view.PlanEditorView;
 import view.PlansView;
 import view.RegisterView;
 import view.SettingsView;
 import view.ViewManager;
+import view.WorkoutSummaryView;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import java.time.Clock;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /** Builds the Clean Architecture engine: creates every object and connects each one to its collaborators. */
 public final class WorkoutManagerApp {
+    static final String WORKOUTX_KEY_SETTING = "WORKOUTX_API_KEY";
+
     private WorkoutManagerApp() { }
+
+    /** The exercise library the app searches, and the lookup that turns a picked exercise's ID back into it. */
+    record ExerciseLibrary(ExerciseSearchDataAccessInterface search, ExerciseLookupDataAccessInterface lookup) {
+        /** WorkoutX behind a cache when the key is set, otherwise the built-in exercises so the app still works. */
+        static ExerciseLibrary fromEnvironment(String apiKey) {
+            if (apiKey == null || apiKey.isBlank()) {
+                final InMemoryExerciseSearch builtIn = new InMemoryExerciseSearch();
+                return new ExerciseLibrary(builtIn, builtIn);
+            }
+            final WorkoutXExerciseSearch workoutX = new WorkoutXExerciseSearch(apiKey.strip());
+            return new ExerciseLibrary(new CachingExerciseSearch(workoutX), workoutX);
+        }
+    }
 
     public static void main(String[] args) {
         final SupabaseClient client;
@@ -99,6 +138,11 @@ public final class WorkoutManagerApp {
         final InMemorySessionStore session = new InMemorySessionStore();
         final SupabaseAuthDataAccessObject auth = new SupabaseAuthDataAccessObject(client);
         final SupabaseProfileDao profiles = new SupabaseProfileDao(client);
+        final SupabaseWorkoutDao workouts = new SupabaseWorkoutDao(client, session);
+        final ExerciseLibrary library = ExerciseLibrary.fromEnvironment(System.getenv(WORKOUTX_KEY_SETTING));
+
+        // Shared by every signed-in page, so a late answer from a signed-out account is never shown
+        final PageResponses responses = new PageResponses(session::generation, session::runForGeneration);
 
         final ViewManagerModel viewManagerModel = new ViewManagerModel(LogInViewModel.VIEW_NAME);
         final LogInViewModel logInViewModel = new LogInViewModel();
@@ -125,14 +169,24 @@ public final class WorkoutManagerApp {
                 new SupabaseChangePasswordDataAccessObject(client, auth, session), session,
                 new ChangePasswordPresenter(settingsViewModel)));
 
+        // Dashboard (Load Home, #42)
+        final LoadHomeController loadHome = new LoadHomeController(new LoadHomeInteractor(workouts, session,
+                new LoadHomePresenter(homeViewModel, responses::publish), Clock.systemDefaultZone()));
+
         final ViewManager views = new ViewManager(viewManagerModel);
         final LogInView logInView = new LogInView(logInViewModel, logIn, viewManagerModel);
         views.addView(LogInViewModel.VIEW_NAME, logInView);
         views.addView(RegisterViewModel.VIEW_NAME, new RegisterView(registerViewModel, register, viewManagerModel));
 
         // Sidebar buttons show in this order, each labelled with its screen's TITLE
-        views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, new HomeView(homeViewModel, logOut));
-        addPlanViews(client, session, viewManagerModel, views);
+        views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE,
+                new HomeView(homeViewModel, logOut, loadHome, viewManagerModel, responses));
+        addPlanViews(client, session, responses, viewManagerModel, views, workouts, library);
+        final SearchExercisesViewModel libraryModel = new SearchExercisesViewModel();
+        final SearchExercisesController searchLibrary = new SearchExercisesController(new SearchExercisesInteractor(
+                library.search(), new SearchExercisesPresenter(libraryModel, responses::publish)));
+        views.addSignedInView(SearchExercisesViewModel.VIEW_NAME, SearchExercisesViewModel.TITLE,
+                new ExerciseLibraryView(libraryModel, searchLibrary, viewManagerModel, responses));
         views.addSignedInView("Progress History", "Progress History", new PlaceholderView("Progress History"));
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
@@ -149,13 +203,13 @@ public final class WorkoutManagerApp {
         logInView.focusFirstField();
     }
 
-    private static void addPlanViews(SupabaseClient client, InMemorySessionStore session,
-                                     ViewManagerModel navigation, ViewManager views) {
+    private static void addPlanViews(SupabaseClient client, InMemorySessionStore session, PageResponses responses,
+                                     ViewManagerModel navigation, ViewManager views, SupabaseWorkoutDao workouts,
+                                     ExerciseLibrary library) {
         final SupabasePlanDao plans = new SupabasePlanDao(client, session);
         final PlansViewModel plansModel = new PlansViewModel();
         final PlanEditorViewModel editorModel = new PlanEditorViewModel();
         final PlanSharingViewModel sharingModel = new PlanSharingViewModel();
-        final PageResponses responses = new PageResponses(session::generation, session::runForGeneration);
         final Supplier<UUID> currentUser = () -> session.currentUser().map(User::getUserID).orElse(null);
         final ListPlansController list = new ListPlansController(
                 new ListPlansInteractor(plans, session, new ListPlansPresenter(plansModel, responses::publish)));
@@ -164,8 +218,7 @@ public final class WorkoutManagerApp {
                 new PlansOpenPlanPresenter(openEditor, plansModel, responses::publish)));
         final DeletePlanController delete = new DeletePlanController(
                 new DeletePlanInteractor(plans, session, new PlansDeletePlanPresenter(plansModel, responses::publish)));
-        // The editor can reuse saved exercise metadata. Selecting new exercises needs the catalog integration.
-        final ExerciseLookupDataAccessInterface catalog = exerciseId -> null;
+        final ExerciseLookupDataAccessInterface catalog = library.lookup();
         final CreatePlanController create = new CreatePlanController(new CreatePlanInteractor(plans, catalog, session,
                 new CreatePlanPresenter(editorModel, navigation, responses::publish)));
         final EditPlanController edit = new EditPlanController(new EditPlanInteractor(plans, catalog, session,
@@ -173,10 +226,27 @@ public final class WorkoutManagerApp {
         final PlanSharingController share = new PlanSharingController(
                 new PlanSharingInteractor(new SupabasePlanSharingDao(client, session),
                         new PlanSharingPresenter(sharingModel, responses)));
+        final SearchExercisesViewModel pickerModel = new SearchExercisesViewModel();
+        final SearchExercisesController pickExercise = new SearchExercisesController(new SearchExercisesInteractor(
+                library.search(), new SearchExercisesPresenter(pickerModel, responses::publish)));
+
+        final LogWorkoutViewModel workoutModel = new LogWorkoutViewModel();
+        final WorkoutSummaryViewModel summaryModel = new WorkoutSummaryViewModel();
+        final StartWorkoutController startWorkout = new StartWorkoutController(new StartWorkoutInteractor(
+                plans::getById, workouts, session,
+                new StartWorkoutPresenter(workoutModel, navigation, responses::publish)));
+        final FinishWorkoutController finishWorkout = new FinishWorkoutController(new FinishWorkoutInteractor(
+                plans::getById, workouts, session, Clock.systemDefaultZone(),
+                new FinishWorkoutPresenter(workoutModel, summaryModel, navigation)));
+
         views.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE,
-                new PlansView(plansModel, list, open, delete, editorModel, navigation,
+                new PlansView(plansModel, list, open, delete, startWorkout, editorModel, navigation,
                         share, sharingModel, responses, currentUser));
         views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
-                new PlanEditorView(editorModel, create, edit, navigation, responses));
+                new PlanEditorView(editorModel, create, edit, navigation, responses, pickerModel, pickExercise));
+        views.addSignedInDetailView(LogWorkoutViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
+                new LogWorkoutView(workoutModel, finishWorkout, navigation));
+        views.addSignedInDetailView(WorkoutSummaryViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
+                new WorkoutSummaryView(summaryModel, navigation));
     }
 }

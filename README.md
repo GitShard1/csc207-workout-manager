@@ -61,6 +61,10 @@ As a user, I want to change my password and other account settings so that my ac
 
 As a user, I want to see all my workout plans in one place so I can pick one to start, edit or delete.
 
+### User Story 11
+
+As a user, I want a quick summary of how my workouts are going when I sign in so I know if I'm on the right track.
+
 ---
 
 ## Use Cases
@@ -145,6 +149,20 @@ As a user, I want to see all my workout plans in one place so I can pick one to 
 **Extensions:**
 - At step 1, if the user has no plans, the list is empty and the system suggests making one.
 - At step 1, if plans can't be reached, the system says so and the user can open the page again to retry.
+
+### View the Dashboard
+
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user signs in or opens Dashboard.
+
+**Success outcome:** The user sees how many workouts they did this month and how much weight they lifted, each compared with last month, and their latest workouts. Nothing in the system changes.
+
+1. The system loads the user's workouts.
+2. The system shows this month's workout count and total weight lifted (weight times reps over every set), each with the change from last month. Bodyweight sets logged at 0 kg add nothing to the weight lifted.
+3. The system lists the user's five latest workouts with the date, plan name, number of exercises and weight lifted.
+
+**Extensions:**
+- At step 1, if the user has no workouts, the counts are 0 and the system says there are none yet.
+- At step 1, if workouts can't be reached, the system says so and the user can open the page again to retry.
 
 ### Create a Workout Plan
 
@@ -362,7 +380,7 @@ Workouts are stored in `workouts` (one in each row):
 
 **Documentation:** [Link](https://workoutxapp.com/docs.html)
 
-**How it is used in the program:** Searches the exercise library by name, body part and equipment, and provides each exercise's muscles, equipment, instructions and picture. Search results are cached while the app runs, so repeating a search doesn't use another of the API key's requests. The team has called it successfully; saved responses are in `src/test/resources/workoutx/`.
+**How it is used in the program:** Searches the exercise library by name, body part and equipment, and provides each exercise's muscles, equipment, instructions and picture. Search results are cached while the app runs, so repeating a search doesn't use another of the API key's requests. The app reads the key from `WORKOUTX_API_KEY` and uses a built-in exercise list when it isn't set (see How to Run). The team has called it successfully; saved responses are in `src/test/resources/workoutx/`.
 
 ---
 
@@ -398,6 +416,23 @@ Install JDK 25, then run this from the repository root (use `.\mvnw.cmd` on Wind
 ```
 
 You can also open `pom.xml` as a Maven project in your IDE and run `app.WorkoutManagerApp`. The app connects to the team's Supabase project by default. Unfollow requires the migration listed below.
+
+### Exercise library
+
+To search the full WorkoutX library, set your WorkoutX key in the environment before starting the app:
+
+```sh
+WORKOUTX_API_KEY=your-key ./mvnw compile exec:exec
+```
+
+In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variables. Never put the key in a tracked file. Without a key, the Exercise Library and the plan editor search a small built-in set of exercises (bench press, squat and rollout variations, push-ups and crunches), so every flow still works offline.
+
+### Workout demo
+
+1. Sign in, open **Exercise Library**, and search for `bench`. Select a result to read its muscles and instructions.
+2. Open **Workout Plans**, choose **New plan**, name it, and choose **Add exercise...**. Search, select an exercise and choose **Add to plan**. It joins the plan at 3 sets of 10 reps, which you can change in the table. Choose **Done**, then **Save plan**.
+3. Select the plan and choose **Start workout**. Enter the weight and reps for a few sets and tick them done, then choose **Finish & save** to see the summary.
+4. Start the same plan again. Each set now shows what you did last time.
 
 ### Following demo
 

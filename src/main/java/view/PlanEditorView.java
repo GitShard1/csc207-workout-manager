@@ -7,9 +7,13 @@ import interface_adapter.plan_editor.EditPlanController;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plans.PlansViewModel;
+import interface_adapter.search_exercises.SearchExercisesController;
+import interface_adapter.search_exercises.SearchExercisesState;
+import interface_adapter.search_exercises.SearchExercisesViewModel;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -17,10 +21,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -30,8 +36,13 @@ import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.UUID;
 
-/** The View for the plan editor. Used to create a new plan, or to change an existing one. */
+/**
+ * The View for the plan editor. Used to create a new plan, or to change an existing one. Add exercise opens the
+ * exercise search in a dialog, and each picked exercise joins the plan with default targets the user can change.
+ */
 public class PlanEditorView extends JPanel {
+    static final int DEFAULT_SETS = 3;
+    static final int DEFAULT_REPS = 10;
     private static final int NUMBER_COLUMN = 0;
     private static final int SETS_COLUMN = 2;
     private static final int REPS_COLUMN = 3;
@@ -44,6 +55,10 @@ public class PlanEditorView extends JPanel {
     private final ViewManagerModel viewManagerModel;
     private final PageResponses responses;
     private final PageCalls calls;
+    private final SearchExercisesViewModel searchViewModel;
+    private final ExerciseSearchPanel searchPanel;
+    private final JPanel addExercisePanel;
+    private JDialog addExerciseDialog;
 
     private final JLabel title = new JLabel("New plan");
     private final JTextField nameField = new JTextField(24);
@@ -67,6 +82,10 @@ public class PlanEditorView extends JPanel {
         }
     };
     private final JTable exerciseTable = new JTable(exerciseTableModel);
+    private final JButton addExerciseButton = new JButton("Add exercise...");
+    private final JButton addToPlanButton = new JButton("Add to plan");
+    private final JButton doneAddingButton = new JButton("Done");
+    private final JLabel addedStatus = new JLabel(" ");
     private final JButton removeButton = new JButton("Remove");
     private final JButton moveUpButton = new JButton("Move up");
     private final JButton moveDownButton = new JButton("Move down");
@@ -82,8 +101,24 @@ public class PlanEditorView extends JPanel {
     public PlanEditorView(PlanEditorViewModel viewModel, CreatePlanController createPlanController,
                           EditPlanController editPlanController, ViewManagerModel viewManagerModel,
                           PageResponses responses) {
+        this(viewModel, createPlanController, editPlanController, viewManagerModel, responses, null, null);
+    }
+
+    /** A null {@code searchController} leaves out Add exercise. Search needs {@code responses} to run. */
+    public PlanEditorView(PlanEditorViewModel viewModel, CreatePlanController createPlanController,
+                          EditPlanController editPlanController, ViewManagerModel viewManagerModel,
+                          PageResponses responses, SearchExercisesViewModel searchViewModel,
+                          SearchExercisesController searchController) {
         super(new BorderLayout(0, 14));
         this.viewModel = viewModel;
+        this.searchViewModel = searchViewModel;
+        if (searchController == null || responses == null) {
+            searchPanel = null;
+            addExercisePanel = null;
+        } else {
+            searchPanel = new ExerciseSearchPanel(searchViewModel, searchController, this::runSearch);
+            addExercisePanel = buildAddExercisePanel();
+        }
         this.createPlanController = createPlanController;
         this.editPlanController = editPlanController;
         this.viewManagerModel = viewManagerModel;
@@ -157,6 +192,9 @@ public class PlanEditorView extends JPanel {
         exercises.add(new JScrollPane(exerciseTable), BorderLayout.CENTER);
 
         final JPanel rowButtons = new JPanel(new GridLayout(0, 1, 0, 8));
+        if (searchPanel != null) {
+            rowButtons.add(addExerciseButton);
+        }
         rowButtons.add(removeButton);
         rowButtons.add(moveUpButton);
         rowButtons.add(moveDownButton);
@@ -165,6 +203,25 @@ public class PlanEditorView extends JPanel {
         exercises.add(rowButtonsWrapper, BorderLayout.EAST);
 
         return exercises;
+    }
+
+    private JPanel buildAddExercisePanel() {
+        final JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.setBorder(new EmptyBorder(12, 12, 12, 12));
+        panel.add(searchPanel, BorderLayout.CENTER);
+
+        final JPanel bottom = new JPanel(new BorderLayout());
+        addedStatus.setName("Add exercise status");
+        bottom.add(addedStatus, BorderLayout.CENTER);
+        final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        actions.add(addToPlanButton);
+        actions.add(doneAddingButton);
+        bottom.add(actions, BorderLayout.EAST);
+        panel.add(bottom, BorderLayout.SOUTH);
+
+        addToPlanButton.setEnabled(false);
+        searchPanel.onSelectionChange(() -> addToPlanButton.setEnabled(searchPanel.selectedExercise() != null));
+        return panel;
     }
 
     private JPanel buildBottomPanel() {
@@ -182,6 +239,19 @@ public class PlanEditorView extends JPanel {
     }
 
     private void addActions() {
+        addExerciseButton.addActionListener(event -> {
+            addedStatus.setText(" ");
+            showAddExerciseDialog(addExercisePanel);
+            searchPanel.focusNameField();
+        });
+        addToPlanButton.addActionListener(event -> {
+            final SearchExercisesState.ExerciseRow picked = searchPanel.selectedExercise();
+            if (picked != null) {
+                addExercise(picked);
+                addedStatus.setText("Added " + picked.getName() + ".");
+            }
+        });
+        doneAddingButton.addActionListener(event -> hideAddExerciseDialog());
         removeButton.addActionListener(event -> {
             final int row = exerciseTable.getSelectedRow();
             if (row >= 0) {
@@ -207,6 +277,39 @@ public class PlanEditorView extends JPanel {
         });
         saveButton.addActionListener(event -> savePlan());
         cancelButton.addActionListener(event -> cancel());
+    }
+
+    private void addExercise(SearchExercisesState.ExerciseRow exercise) {
+        if (exerciseTable.isEditing()) {
+            exerciseTable.getCellEditor().stopCellEditing();
+        }
+        exerciseTableModel.addRow(new Object[] {0, exercise.getName(), DEFAULT_SETS, DEFAULT_REPS, null,
+                exercise.getExerciseId()});
+        renumberRows();
+        final int row = exerciseTableModel.getRowCount() - 1;
+        exerciseTable.setRowSelectionInterval(row, row);
+    }
+
+    /** Shows the Add exercise dialog with this content. Tests override it, since a dialog needs a display. */
+    void showAddExerciseDialog(JPanel content) {
+        if (addExerciseDialog == null) {
+            addExerciseDialog = new JDialog(SwingUtilities.getWindowAncestor(this), "Add exercise",
+                    Dialog.ModalityType.APPLICATION_MODAL);
+            addExerciseDialog.setContentPane(content);
+            addExerciseDialog.pack();
+        }
+        addExerciseDialog.setLocationRelativeTo(this);
+        addExerciseDialog.setVisible(true);
+    }
+
+    void hideAddExerciseDialog() {
+        if (addExerciseDialog != null) {
+            addExerciseDialog.setVisible(false);
+        }
+    }
+
+    private void runSearch(Runnable controllerCall) {
+        calls.run(controllerCall, searchPanel::showFailure, responses);
     }
 
     private void savePlan() {
@@ -258,6 +361,10 @@ public class PlanEditorView extends JPanel {
         if (exerciseTable.isEditing()) {
             exerciseTable.getCellEditor().cancelCellEditing();
         }
+        hideAddExerciseDialog();
+        if (searchViewModel != null) {
+            searchViewModel.setState(SearchExercisesState.empty());
+        }
         viewModel.setState(PlanEditorState.empty());
     }
 
@@ -306,6 +413,11 @@ public class PlanEditorView extends JPanel {
     private void setBusy(boolean busy) {
         nameField.setEnabled(!busy);
         exerciseTable.setEnabled(!busy);
+        addExerciseButton.setEnabled(!busy);
+        if (searchPanel != null) {
+            searchPanel.setBusy(busy);
+            addToPlanButton.setEnabled(!busy && searchPanel.selectedExercise() != null);
+        }
         removeButton.setEnabled(!busy);
         moveUpButton.setEnabled(!busy);
         moveDownButton.setEnabled(!busy);
