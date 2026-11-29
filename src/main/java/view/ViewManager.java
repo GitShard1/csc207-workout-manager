@@ -45,6 +45,17 @@ public final class ViewManager extends JPanel {
 
     /** Adds a signed-in view next to the sidebar, with a sidebar button using this label. */
     public void addSignedInView(String viewName, String sidebarLabel, JPanel view) {
+        addSignedInCard(viewName, view);
+        sidebar.addScreen(viewName, sidebarLabel);
+    }
+
+    /** Adds a signed-in detail with the parent screen's sidebar button selected. */
+    public void addSignedInDetailView(String viewName, String parentViewName, JPanel view) {
+        sidebar.linkDetailView(viewName, parentViewName);
+        addSignedInCard(viewName, view);
+    }
+
+    private void addSignedInCard(String viewName, JPanel view) {
         // Signed-in side panel only joins the cards with its first view, so log in (added first) still shows first
         if (signedInSidePanel.getParent() == null) {
             add(signedInSidePanel, SIGNED_IN);
@@ -52,11 +63,9 @@ public final class ViewManager extends JPanel {
 
         view.setName(viewName);
         signedInContent.add(view, viewName);
-        sidebar.addScreen(viewName, sidebarLabel);
     }
 
     private void show(String viewName) {
-        // The sidebar's buttons are the one list of signed-in screens
         if (sidebar.hasScreen(viewName)) {
             signedInCards.show(signedInContent, viewName);
             cards.show(this, SIGNED_IN);

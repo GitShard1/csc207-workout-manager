@@ -62,7 +62,12 @@ public class EditPlanInteractor implements EditPlanInputBoundary {
             return;
         }
 
-        final PlannedExerciseBuilder.Result builtExercises = PlannedExerciseBuilder.build(exercises, exerciseLookup);
+        final PlannedExerciseBuilder.Result builtExercises = PlannedExerciseBuilder.build(exercises, id ->
+                targetPlan.getExercises().stream()
+                        .map(PlannedExercise::getExercise)
+                        .filter(exercise -> exercise.getExerciseID().equals(id))
+                        .findFirst()
+                        .orElseGet(() -> exerciseLookup.findById(id)));
         if (!builtExercises.error().isBlank()) {
             presenter.prepareFailView(builtExercises.error());
             return;

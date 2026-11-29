@@ -1,6 +1,7 @@
 package view;
 
 import interface_adapter.ViewManagerModel;
+import interface_adapter.PageResponses;
 
 import java.util.function.Consumer;
 
@@ -57,7 +58,7 @@ final class PageCalls {
 
     /** Starts a load now, or as soon as a stale call finishes (instead of being skipped because the page is busy). */
     void load(Runnable startLoad) {
-        if (busyWithStaleCall()) {
+        if (busy) {
             loadWhenFree = startLoad;
             return;
         }
@@ -79,6 +80,24 @@ final class PageCalls {
                 onFailure.run();
             }
         }, this::finish);
+    }
+
+    /** Publishes presenter updates only while the page visit and initiating sign-in are current. */
+    void run(Runnable call, Runnable onFailure, PageResponses responses) {
+        final int currentVisit = visit;
+        final long generation = responses.generation();
+        run(() -> {
+            final Runnable publication = responses.capture(generation, call);
+            SwingThreads.onEdt(() -> {
+                if (visit == currentVisit && responses.generation() == generation) {
+                    publication.run();
+                }
+            });
+        }, () -> {
+            if (responses.generation() == generation) {
+                onFailure.run();
+            }
+        });
     }
 
     private void finish() {

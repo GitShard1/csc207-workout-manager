@@ -1,5 +1,6 @@
 package view;
 
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.EditPlanController;
@@ -17,6 +18,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -40,6 +42,8 @@ public class PlanEditorView extends JPanel {
     private final CreatePlanController createPlanController;
     private final EditPlanController editPlanController;
     private final ViewManagerModel viewManagerModel;
+    private final PageResponses responses;
+    private final PageCalls calls;
 
     private final JLabel title = new JLabel("New plan");
     private final JTextField nameField = new JTextField(24);
@@ -72,11 +76,23 @@ public class PlanEditorView extends JPanel {
 
     public PlanEditorView(PlanEditorViewModel viewModel, CreatePlanController createPlanController,
                           EditPlanController editPlanController, ViewManagerModel viewManagerModel) {
+        this(viewModel, createPlanController, editPlanController, viewManagerModel, null);
+    }
+
+    public PlanEditorView(PlanEditorViewModel viewModel, CreatePlanController createPlanController,
+                          EditPlanController editPlanController, ViewManagerModel viewManagerModel,
+                          PageResponses responses) {
         super(new BorderLayout(0, 14));
         this.viewModel = viewModel;
         this.createPlanController = createPlanController;
         this.editPlanController = editPlanController;
         this.viewManagerModel = viewManagerModel;
+        this.responses = responses;
+        calls = responses == null ? null : new PageCalls(PlanEditorViewModel.VIEW_NAME, viewManagerModel,
+                this::setBusy, () -> { }, this::clear, () -> { });
+        if (calls != null) {
+            cancelButton.setText("Back to Workout Plans");
+        }
         setBorder(new EmptyBorder(16, 20, 16, 20));
 
         add(title, BorderLayout.NORTH);
@@ -134,6 +150,9 @@ public class PlanEditorView extends JPanel {
 
         exerciseTable.setName("Plan exercises");
         exerciseTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        final var renderer = new DefaultTableCellRenderer();
+        renderer.putClientProperty("html.disable", true);
+        exerciseTable.setDefaultRenderer(String.class, renderer);
         exerciseTable.removeColumn(exerciseTable.getColumnModel().getColumn(ID_COLUMN));
         exercises.add(new JScrollPane(exerciseTable), BorderLayout.CENTER);
 
@@ -231,8 +250,15 @@ public class PlanEditorView extends JPanel {
         if (viewModel.getState().isNewPlan() && typedSomething && !confirmDiscard()) {
             return;
         }
-        viewModel.setState(PlanEditorState.empty());
+        clear();
         viewManagerModel.setState(PlansViewModel.VIEW_NAME);
+    }
+
+    private void clear() {
+        if (exerciseTable.isEditing()) {
+            exerciseTable.getCellEditor().cancelCellEditing();
+        }
+        viewModel.setState(PlanEditorState.empty());
     }
 
     boolean confirmDiscard() {
@@ -248,7 +274,7 @@ public class PlanEditorView extends JPanel {
             return;
         }
 
-        status.setText(" ");
+        status.setText(calls != null && calls.isBusy() && !state.isNewPlan() ? "Plan saved." : " ");
         nameField.setText(state.name());
         exerciseTableModel.setRowCount(0);
         for (PlanEditorState.ExerciseRow row : state.exercises()) {
@@ -268,9 +294,13 @@ public class PlanEditorView extends JPanel {
 
     private void run(String message, Runnable action) {
         status.setText(message);
-        setBusy(true);
-        SwingThreads.inBackground(action, () -> status.setText("Something went wrong. Please try again."),
-                () -> setBusy(false));
+        final Runnable failure = () -> status.setText("Something went wrong. Please try again.");
+        if (calls == null) {
+            setBusy(true);
+            SwingThreads.inBackground(action, failure, () -> setBusy(false));
+        } else {
+            calls.run(action, failure, responses);
+        }
     }
 
     private void setBusy(boolean busy) {
@@ -279,7 +309,8 @@ public class PlanEditorView extends JPanel {
         removeButton.setEnabled(!busy);
         moveUpButton.setEnabled(!busy);
         moveDownButton.setEnabled(!busy);
-        cancelButton.setEnabled(!busy);
+        cancelButton.setEnabled(!busy || calls != null);
         saveButton.setEnabled(!busy);
     }
+
 }

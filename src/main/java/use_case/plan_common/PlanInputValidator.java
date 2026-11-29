@@ -39,7 +39,7 @@ public final class PlanInputValidator {
         if (name == null || name.isBlank()) {
             return "Plan name is required.";
         }
-        else if (name.length() > MAX_NAME_LENGTH) {
+        else if (name.codePointCount(0, name.length()) > MAX_NAME_LENGTH) {
             return "Plan name must be at most " + MAX_NAME_LENGTH + " characters.";
         }
         return "";
