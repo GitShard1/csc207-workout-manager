@@ -210,9 +210,7 @@ public class FinishWorkoutInteractor implements FinishWorkoutInputBoundary {
             if (!loggedExercise.getExercise().getExerciseID().equals(exerciseId)) {
                 continue;
             }
-            for (ExerciseSet exerciseSet : loggedExercise.getCompletedSets()) {
-                heaviest = Math.max(heaviest, exerciseSet.getWeight());
-            }
+            heaviest = Math.max(heaviest, loggedExercise.getHeaviestWeight());
         }
 
         return heaviest;
