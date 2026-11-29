@@ -47,4 +47,16 @@ public class Workout {
     public LocalDate getDate() { return date; }
     /** Returns the exercises in order; the list cannot be modified. */
     public List<LoggedExercise> getExercises() { return exercises; }
+
+    /** Total kg lifted: weight x reps added up over every completed set. */
+    public double getVolume() {
+        double volume = 0;
+        for (LoggedExercise exercise : exercises) {
+            for (ExerciseSet set : exercise.getCompletedSets()) {
+                volume += set.getWeight() * set.getReps();
+            }
+        }
+
+        return volume;
+    }
 }

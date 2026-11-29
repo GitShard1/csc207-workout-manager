@@ -8,6 +8,7 @@ import data_access.SupabaseFollowingDao;
 import data_access.SupabasePlanDao;
 import data_access.SupabasePlanSharingDao;
 import data_access.SupabaseProfileDao;
+import data_access.SupabaseWorkoutDao;
 import entity.User;
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
@@ -15,6 +16,8 @@ import interface_adapter.following.FollowingController;
 import interface_adapter.following.FollowingPresenter;
 import interface_adapter.following.FollowingViewModel;
 import interface_adapter.home.HomeViewModel;
+import interface_adapter.home.LoadHomeController;
+import interface_adapter.home.LoadHomePresenter;
 import interface_adapter.login.LogInController;
 import interface_adapter.login.LogInPresenter;
 import interface_adapter.login.LogInViewModel;
@@ -48,6 +51,7 @@ import use_case.delete_plan.DeletePlanInteractor;
 import use_case.edit_plan.EditPlanInteractor;
 import use_case.following.FollowingInteractor;
 import use_case.list_plans.ListPlansInteractor;
+import use_case.load_home.LoadHomeInteractor;
 import use_case.login.LogInInteractor;
 import use_case.logout.LogOutInteractor;
 import use_case.open_plan.OpenPlanInteractor;
@@ -70,6 +74,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import java.time.Clock;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -100,6 +105,9 @@ public final class WorkoutManagerApp {
         final SupabaseAuthDataAccessObject auth = new SupabaseAuthDataAccessObject(client);
         final SupabaseProfileDao profiles = new SupabaseProfileDao(client);
 
+        // Shared by every signed-in page, so a late answer from a signed-out account is never shown
+        final PageResponses responses = new PageResponses(session::generation, session::runForGeneration);
+
         final ViewManagerModel viewManagerModel = new ViewManagerModel(LogInViewModel.VIEW_NAME);
         final LogInViewModel logInViewModel = new LogInViewModel();
         final RegisterViewModel registerViewModel = new RegisterViewModel();
@@ -125,14 +133,20 @@ public final class WorkoutManagerApp {
                 new SupabaseChangePasswordDataAccessObject(client, auth, session), session,
                 new ChangePasswordPresenter(settingsViewModel)));
 
+        // Dashboard (Load Home, #42)
+        final LoadHomeController loadHome = new LoadHomeController(new LoadHomeInteractor(
+                new SupabaseWorkoutDao(client, session), session,
+                new LoadHomePresenter(homeViewModel, responses::publish), Clock.systemDefaultZone()));
+
         final ViewManager views = new ViewManager(viewManagerModel);
         final LogInView logInView = new LogInView(logInViewModel, logIn, viewManagerModel);
         views.addView(LogInViewModel.VIEW_NAME, logInView);
         views.addView(RegisterViewModel.VIEW_NAME, new RegisterView(registerViewModel, register, viewManagerModel));
 
         // Sidebar buttons show in this order, each labelled with its screen's TITLE
-        views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, new HomeView(homeViewModel, logOut));
-        addPlanViews(client, session, viewManagerModel, views);
+        views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE,
+                new HomeView(homeViewModel, logOut, loadHome, viewManagerModel, responses));
+        addPlanViews(client, session, responses, viewManagerModel, views);
         views.addSignedInView("Progress History", "Progress History", new PlaceholderView("Progress History"));
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
@@ -149,13 +163,12 @@ public final class WorkoutManagerApp {
         logInView.focusFirstField();
     }
 
-    private static void addPlanViews(SupabaseClient client, InMemorySessionStore session,
+    private static void addPlanViews(SupabaseClient client, InMemorySessionStore session, PageResponses responses,
                                      ViewManagerModel navigation, ViewManager views) {
         final SupabasePlanDao plans = new SupabasePlanDao(client, session);
         final PlansViewModel plansModel = new PlansViewModel();
         final PlanEditorViewModel editorModel = new PlanEditorViewModel();
         final PlanSharingViewModel sharingModel = new PlanSharingViewModel();
-        final PageResponses responses = new PageResponses(session::generation, session::runForGeneration);
         final Supplier<UUID> currentUser = () -> session.currentUser().map(User::getUserID).orElse(null);
         final ListPlansController list = new ListPlansController(
                 new ListPlansInteractor(plans, session, new ListPlansPresenter(plansModel, responses::publish)));
