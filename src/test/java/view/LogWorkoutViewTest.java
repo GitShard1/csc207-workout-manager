@@ -42,6 +42,8 @@ class LogWorkoutViewTest {
     private static final int WEIGHT_COLUMN = 2;
     private static final int REPS_COLUMN = 3;
     private static final int DONE_COLUMN = 4;
+    private static final String DEFAULT_STATUS = "Completed sets are saved to your history when you finish.";
+    private static final String NOT_NUMBERS = "Error: Weight and reps must be numbers.";
 
     private static final UUID PLAN_ID = UUID.randomUUID();
     private static final StartWorkoutOutputData PUSH_DAY = new StartWorkoutOutputData(PLAN_ID, "Push Day", List.of(
@@ -326,12 +328,88 @@ class LogWorkoutViewTest {
         onEdt(() -> {
             table().editCellAt(0, WEIGHT_COLUMN);
             ((JTextField) table().getEditorComponent()).setText("abc");
+            table().getCellEditor().stopCellEditing();
             button(view, "Next exercise").doClick(0);
             button(view, "Previous").doClick(0);
 
             assertFalse(table().isEditing());
             assertEquals(60.0, cell(0, WEIGHT_COLUMN));
+            // The text is gone, so there is nothing left to tell the user to fix
+            assertEquals(DEFAULT_STATUS, label(view, "Workout status").getText());
         });
+    }
+
+    @Test
+    void weightThatIsNotANumberIsExplainedAndTheSetCannotBeTickedTest() throws Exception {
+        buildAndLoad();
+
+        onEdt(() -> {
+            table().editCellAt(0, WEIGHT_COLUMN);
+            ((JTextField) table().getEditorComponent()).setText("abc");
+
+            assertFalse(table().getCellEditor().stopCellEditing());
+            assertTrue(table().isEditing());
+            assertEquals(NOT_NUMBERS, label(view, "Workout status").getText());
+            assertEquals(60.0, cell(0, WEIGHT_COLUMN));
+
+            // Clicking Done on the row tries to leave the weight cell first, which is refused
+            assertFalse(table().editCellAt(0, DONE_COLUMN));
+            assertEquals(false, cell(0, DONE_COLUMN));
+            assertFalse(restPanelVisible());
+
+            ((JTextField) table().getEditorComponent()).setText("65");
+
+            assertTrue(table().getCellEditor().stopCellEditing());
+            assertEquals(65.0, cell(0, WEIGHT_COLUMN));
+            assertEquals(DEFAULT_STATUS, label(view, "Workout status").getText());
+        });
+    }
+
+    @Test
+    void repsThatAreNotAWholeNumberAreExplainedTest() throws Exception {
+        buildAndLoad();
+
+        onEdt(() -> {
+            table().editCellAt(0, REPS_COLUMN);
+            ((JTextField) table().getEditorComponent()).setText("8.5");
+
+            assertFalse(table().getCellEditor().stopCellEditing());
+            assertEquals(NOT_NUMBERS, label(view, "Workout status").getText());
+            assertEquals(8, cell(0, REPS_COLUMN));
+        });
+    }
+
+    @Test
+    void clearingACellLeavesItBlankTest() throws Exception {
+        buildAndLoad();
+
+        onEdt(() -> {
+            table().editCellAt(0, WEIGHT_COLUMN);
+            ((JTextField) table().getEditorComponent()).setText(" ");
+
+            assertTrue(table().getCellEditor().stopCellEditing());
+            assertNull(cell(0, WEIGHT_COLUMN));
+            assertEquals(DEFAULT_STATUS, label(view, "Workout status").getText());
+        });
+    }
+
+    @Test
+    void finishWithTextThatIsNotANumberSendsNothingTest() throws Exception {
+        buildAndLoad();
+
+        onEdt(() -> {
+            tickRows(1);
+            table().editCellAt(0, WEIGHT_COLUMN);
+            ((JTextField) table().getEditorComponent()).setText("abc");
+            button(view, "Finish & save").doClick(0);
+
+            assertEquals(NOT_NUMBERS, label(view, "Workout status").getText());
+            assertTrue(table().isEditing());
+        });
+
+        assertEquals(0, finishAsked);
+        assertNull(finishWorkout.lastInput);
+        assertEquals(LogWorkoutViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
