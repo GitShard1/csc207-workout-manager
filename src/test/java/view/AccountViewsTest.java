@@ -1,7 +1,9 @@
 package view;
 
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.home.HomeViewModel;
+import interface_adapter.home.LoadHomeController;
 import interface_adapter.login.LogInController;
 import interface_adapter.login.LogInPresenter;
 import interface_adapter.login.LogInViewModel;
@@ -162,7 +164,9 @@ class AccountViewsTest {
         onEdt(() -> {
             logIn = new LogInView(logInViewModel, new LogInController(logInUseCase), viewManagerModel);
             register = new RegisterView(registerViewModel, new RegisterController(registerUseCase), viewManagerModel);
-            home = new HomeView(homeViewModel, new LogOutController(logOutPresenter::prepareSuccessView));
+            home = new HomeView(homeViewModel, new LogOutController(logOutPresenter::prepareSuccessView),
+                    new LoadHomeController(() -> { }), viewManagerModel,
+                    new PageResponses(() -> 0L, (generation, request) -> request.run()));
             views = new ViewManager(viewManagerModel);
             views.addView(LogInViewModel.VIEW_NAME, logIn);
             views.addView(RegisterViewModel.VIEW_NAME, register);

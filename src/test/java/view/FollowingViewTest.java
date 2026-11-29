@@ -2,11 +2,13 @@ package view;
 
 import entity.Follow;
 import entity.User;
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.following.FollowingController;
 import interface_adapter.following.FollowingPresenter;
 import interface_adapter.following.FollowingViewModel;
 import interface_adapter.home.HomeViewModel;
+import interface_adapter.home.LoadHomeController;
 import interface_adapter.login.LogInViewModel;
 import interface_adapter.logout.LogOutController;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,7 +67,8 @@ class FollowingViewTest {
             home = new HomeView(homeModel, new LogOutController(() -> {
                 currentUser.set(null);
                 viewManager.setState(LogInViewModel.VIEW_NAME);
-            }));
+            }), new LoadHomeController(() -> { }), viewManager,
+                    new PageResponses(() -> 0L, (generation, request) -> request.run()));
             homeModel.showSignedIn(AccountProfile.from(SAM));
             final FollowingViewModel followingModel = new FollowingViewModel();
             final var presenter = new FollowingPresenter(followingModel);

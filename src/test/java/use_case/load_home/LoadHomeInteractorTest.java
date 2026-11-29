@@ -28,7 +28,7 @@ class LoadHomeInteractorTest {
     private static final Exercise SQUAT = new Exercise("0043", "Squat", null, BodyPart.UPPER_LEGS, "Quads",
             List.of(), "Barbell", null, List.of());
 
-    private final FakeUserDataAccessObject userDataAccessObject = new FakeUserDataAccessObject();
+    private final FakeWorkoutHistory workoutHistory = new FakeWorkoutHistory();
     private final RecordingPresenter presenter = new RecordingPresenter();
     private CurrentUserDataAccessInterface currentUserDataAccessObject = () -> Optional.of(USER);
 
@@ -37,7 +37,7 @@ class LoadHomeInteractorTest {
 
     private void run() {
         Clock clock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        new LoadHomeInteractor(userDataAccessObject, currentUserDataAccessObject, presenter, clock).execute();
+        new LoadHomeInteractor(workoutHistory, currentUserDataAccessObject, presenter, clock).execute();
     }
 
     /** A workout with one squat set, so its volume is weight x reps. */
@@ -48,7 +48,7 @@ class LoadHomeInteractorTest {
 
     @Test
     void countsThisMonthAndLastMonthSeparatelyTest() {
-        userDataAccessObject.workouts = List.of(
+        workoutHistory.workouts = List.of(
                 workout(LocalDate.of(2026, 11, 27), 100, 5),
                 workout(LocalDate.of(2026, 11, 1), 50, 10),
                 workout(LocalDate.of(2026, 10, 31), 80, 5),
@@ -56,7 +56,7 @@ class LoadHomeInteractorTest {
 
         run();
 
-        assertEquals(USER.getUserID(), userDataAccessObject.ownerAsked);
+        assertEquals(USER.getUserID(), workoutHistory.ownerAsked);
         LoadHomeOutputData output = presenter.output;
         assertEquals(2, output.getWorkoutsThisMonth());
         assertEquals(1000, output.getVolumeThisMonth());
@@ -68,7 +68,7 @@ class LoadHomeInteractorTest {
     @Test
     void januaryComparesWithDecemberOfLastYearTest() {
         today = LocalDate.of(2027, 1, 5);
-        userDataAccessObject.workouts = List.of(
+        workoutHistory.workouts = List.of(
                 workout(LocalDate.of(2027, 1, 2), 100, 1),
                 workout(LocalDate.of(2026, 12, 30), 60, 1),
                 workout(LocalDate.of(2026, 1, 3), 999, 1));
@@ -86,7 +86,7 @@ class LoadHomeInteractorTest {
         for (int day = 20; day >= 14; day--) {
             newestFirst.add(workout(LocalDate.of(2026, 11, day), 100, day));
         }
-        userDataAccessObject.workouts = newestFirst;
+        workoutHistory.workouts = newestFirst;
 
         run();
 
@@ -119,12 +119,12 @@ class LoadHomeInteractorTest {
         run();
 
         assertEquals("You need to be logged in to see your dashboard.", presenter.error);
-        assertFalse(userDataAccessObject.called);
+        assertFalse(workoutHistory.called);
     }
 
     @Test
     void storageUnreachableFailsTest() {
-        userDataAccessObject.unreachable = true;
+        workoutHistory.unreachable = true;
 
         run();
 
@@ -132,7 +132,7 @@ class LoadHomeInteractorTest {
         assertNull(presenter.output);
     }
 
-    private static class FakeUserDataAccessObject implements LoadHomeUserDataAccessInterface {
+    private static class FakeWorkoutHistory implements LoadHomeWorkoutHistoryDataAccessInterface {
         List<Workout> workouts = List.of();
         boolean unreachable;
         boolean called;

@@ -157,7 +157,7 @@ As a user, I want a quick summary of how my workouts are going when I sign in so
 **Success outcome:** The user sees how many workouts they did this month and how much weight they lifted, each compared with last month, and their latest workouts. Nothing in the system changes.
 
 1. The system loads the user's workouts.
-2. The system shows this month's workout count and total weight lifted (weight times reps over every set), each with the change from last month.
+2. The system shows this month's workout count and total weight lifted (weight times reps over every set), each with the change from last month. Bodyweight sets logged at 0 kg add nothing to the weight lifted.
 3. The system lists the user's five latest workouts with the date, plan name, number of exercises and weight lifted.
 
 **Extensions:**

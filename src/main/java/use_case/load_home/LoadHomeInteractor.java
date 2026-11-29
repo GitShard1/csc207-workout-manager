@@ -20,20 +20,20 @@ public class LoadHomeInteractor implements LoadHomeInputBoundary {
     // Kept small on purpose, the full list is Workout History's job (#9)
     private static final int RECENT_WORKOUTS_SHOWN = 5;
 
-    private final LoadHomeUserDataAccessInterface userDataAccessObject;
+    private final LoadHomeWorkoutHistoryDataAccessInterface workoutHistoryDataAccessObject;
     private final CurrentUserDataAccessInterface currentUserDataAccessObject;
-    private final LoadHomeOutputBoundary userPresenter;
+    private final LoadHomeOutputBoundary presenter;
 
     // Passed in so tests can pick what "this month" is
     private final Clock clock;
 
-    public LoadHomeInteractor(LoadHomeUserDataAccessInterface loadHomeDataAccessInterface,
+    public LoadHomeInteractor(LoadHomeWorkoutHistoryDataAccessInterface workoutHistoryDataAccessObject,
                               CurrentUserDataAccessInterface currentUserDataAccessObject,
-                              LoadHomeOutputBoundary loadHomeOutputBoundary,
+                              LoadHomeOutputBoundary presenter,
                               Clock clock) {
-        this.userDataAccessObject = loadHomeDataAccessInterface;
+        this.workoutHistoryDataAccessObject = workoutHistoryDataAccessObject;
         this.currentUserDataAccessObject = currentUserDataAccessObject;
-        this.userPresenter = loadHomeOutputBoundary;
+        this.presenter = presenter;
         this.clock = clock;
     }
 
@@ -41,15 +41,15 @@ public class LoadHomeInteractor implements LoadHomeInputBoundary {
     public void execute() {
         Optional<User> user = currentUserDataAccessObject.currentUser();
         if (user.isEmpty()) {
-            userPresenter.prepareFailView("You need to be logged in to see your dashboard.");
+            presenter.prepareFailView("You need to be logged in to see your dashboard.");
             return;
         }
 
         List<Workout> workouts;
         try {
-            workouts = userDataAccessObject.getWorkouts(user.get().getUserID());
+            workouts = workoutHistoryDataAccessObject.getWorkouts(user.get().getUserID());
         } catch (WorkoutStorageUnavailableException exception) {
-            userPresenter.prepareFailView("Couldn't load your dashboard right now. Please try again.");
+            presenter.prepareFailView("Couldn't load your dashboard right now. Please try again.");
             return;
         }
 
@@ -82,7 +82,7 @@ public class LoadHomeInteractor implements LoadHomeInputBoundary {
                     workout.getExercises().size(), workout.getVolume()));
         }
 
-        userPresenter.prepareSuccessView(new LoadHomeOutputData(workoutsThisMonth, workoutsLastMonth,
+        presenter.prepareSuccessView(new LoadHomeOutputData(workoutsThisMonth, workoutsLastMonth,
                 volumeThisMonth, volumeLastMonth, recentWorkouts));
     }
 }

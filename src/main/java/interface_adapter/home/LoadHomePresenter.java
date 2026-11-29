@@ -46,7 +46,7 @@ public class LoadHomePresenter implements LoadHomeOutputBoundary {
 
         long workoutsChange = outputData.getWorkoutsThisMonth() - outputData.getWorkoutsLastMonth();
         long volumeChange = Math.round(outputData.getVolumeThisMonth()) - Math.round(outputData.getVolumeLastMonth());
-        HomeState.Summary summary = new HomeState.Summary(
+        HomeState.Summary summary = new HomeState.Summary(true,
                 String.valueOf(outputData.getWorkoutsThisMonth()), changeText(workoutsChange, ""),
                 kilograms(outputData.getVolumeThisMonth()), changeText(volumeChange, " kg"),
                 rows);

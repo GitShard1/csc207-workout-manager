@@ -16,7 +16,7 @@ import interface_adapter.logout.LogOutController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.load_home.LoadHomeInteractor;
-import use_case.load_home.LoadHomeUserDataAccessInterface;
+import use_case.load_home.LoadHomeWorkoutHistoryDataAccessInterface;
 import use_case.workout_common.WorkoutStorageUnavailableException;
 
 import javax.swing.JPanel;
@@ -130,7 +130,7 @@ class HomeViewTest {
         onEdt(() -> assertTrue(label(home, "Workouts this month").getText().isEmpty()));
     }
 
-    private static class FakeWorkoutStore implements LoadHomeUserDataAccessInterface {
+    private static class FakeWorkoutStore implements LoadHomeWorkoutHistoryDataAccessInterface {
         volatile List<Workout> workouts = List.of();
         volatile boolean unreachable;
 

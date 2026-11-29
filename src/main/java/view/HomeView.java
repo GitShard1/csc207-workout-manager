@@ -44,16 +44,15 @@ public final class HomeView extends JPanel {
     };
 
     private final HomeViewModel viewModel;
-    private PageCalls calls;
-
-    /** Just who's signed in + Log Out, no summary (for tests that don't need it). */
-    public HomeView(HomeViewModel viewModel, LogOutController controller) {
-        this(viewModel, controller, null, null, null);
-    }
+    private final LoadHomeController loadHomeController;
+    private final PageResponses responses;
+    private final PageCalls calls;
 
     public HomeView(HomeViewModel viewModel, LogOutController controller, LoadHomeController loadHomeController,
                     ViewManagerModel viewManagerModel, PageResponses responses) {
         this.viewModel = viewModel;
+        this.loadHomeController = loadHomeController;
+        this.responses = responses;
         setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
         setBorder(new EmptyBorder(16, 20, 16, 20));
         addLeft(new JLabel(HomeViewModel.TITLE));
@@ -86,8 +85,12 @@ public final class HomeView extends JPanel {
             logOut.setEnabled(false);
             SwingThreads.inBackground(controller::logOut, () -> { }, () -> logOut.setEnabled(true));
         });
+
+        // Load the summary every time the Dashboard opens, and clear it when left so the next account never sees it
+        calls = new PageCalls(HomeViewModel.VIEW_NAME, viewManagerModel, busy -> { },
+                this::loadSummary, this::clearSummary, this::clearSummary);
         viewModel.addPropertyChangeListener(event -> SwingThreads.onEdt(() -> {
-            if (calls == null || calls.acceptsResults()) {
+            if (calls.acceptsResults()) {
                 render((HomeState) event.getNewValue());
             }
         }));
@@ -100,16 +103,12 @@ public final class HomeView extends JPanel {
                 logOut.requestFocusInWindow();
             }
         });
-
-        // Load the summary every time the Dashboard opens, and clear it when left so the next account never sees it
-        if (loadHomeController != null) {
-            calls = new PageCalls(HomeViewModel.VIEW_NAME, viewManagerModel, busy -> { },
-                    () -> calls.load(() -> calls.run(loadHomeController::execute,
-                            () -> error.setText("Something went wrong. Please try again."), responses)),
-                    this::clearSummary,
-                    this::clearSummary);
-        }
         render(viewModel.getState());
+    }
+
+    private void loadSummary() {
+        calls.load(() -> calls.run(loadHomeController::execute,
+                () -> error.setText("Something went wrong. Please try again."), responses));
     }
 
     private void clearSummary() {
@@ -135,9 +134,7 @@ public final class HomeView extends JPanel {
             recentRows.addRow(new Object[] {row.date(), row.workout(), row.exercises(), row.volume()});
         }
 
-        // Only say "no workouts" once the summary has actually loaded
-        final boolean summaryLoaded = !summary.workoutsThisMonth().isEmpty();
-        noWorkouts.setVisible(summaryLoaded && summary.recentWorkouts().isEmpty());
+        noWorkouts.setVisible(summary.loaded() && summary.recentWorkouts().isEmpty());
     }
 
     private static JPanel statPanel(String title, JLabel value, JLabel change) {

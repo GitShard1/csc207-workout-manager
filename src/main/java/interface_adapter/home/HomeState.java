@@ -27,8 +27,11 @@ public record HomeState(String signedInAs, String handle, Summary summary, Strin
         return new HomeState(signedInAs, handle, summary, newError);
     }
 
-    /** The Dashboard's workout numbers, already worded for the screen ("8", "+2 from last month"). */
-    public record Summary(String workoutsThisMonth, String workoutsChange, String volumeThisMonth,
+    /**
+     * The Dashboard's workout numbers, already worded for the screen ("8", "+2 from last month").
+     * {@code loaded} is false until Load Home has succeeded, so the page doesn't claim there are no workouts yet.
+     */
+    public record Summary(boolean loaded, String workoutsThisMonth, String workoutsChange, String volumeThisMonth,
                           String volumeChange, List<RecentWorkoutRow> recentWorkouts) {
 
         public Summary {
@@ -37,7 +40,7 @@ public record HomeState(String signedInAs, String handle, Summary summary, Strin
 
         /** Nothing loaded yet. */
         public static Summary empty() {
-            return new Summary("", "", "", "", List.of());
+            return new Summary(false, "", "", "", "", List.of());
         }
     }
 
