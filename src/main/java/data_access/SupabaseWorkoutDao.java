@@ -5,6 +5,7 @@ import entity.Workout;
 import use_case.finish_workout.FinishWorkoutDataAccessInterface;
 import use_case.load_home.LoadHomeWorkoutHistoryDataAccessInterface;
 import use_case.start_workout.StartWorkoutHistoryDataAccessInterface;
+import use_case.view_workout_history.ViewWorkoutHistoryUserDataAccessInterface;
 import use_case.workout_common.WorkoutStorageUnavailableException;
 
 import java.net.http.HttpResponse;
@@ -21,7 +22,8 @@ import static data_access.SupabaseJson.parse;
  * The Dashboard (Load Home) reads history too.
  */
 public final class SupabaseWorkoutDao implements FinishWorkoutDataAccessInterface,
-        StartWorkoutHistoryDataAccessInterface, LoadHomeWorkoutHistoryDataAccessInterface {
+        StartWorkoutHistoryDataAccessInterface, LoadHomeWorkoutHistoryDataAccessInterface,
+        ViewWorkoutHistoryUserDataAccessInterface {
     private static final String COLUMNS = "id,owner_id,plan_id,plan_name,performed_on,exercises";
 
     // Newest first: by day, then by when it was saved (two workouts on the same day)

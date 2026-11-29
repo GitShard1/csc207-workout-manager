@@ -59,6 +59,9 @@ import interface_adapter.search_exercises.SearchExercisesViewModel;
 import interface_adapter.settings.ChangePasswordController;
 import interface_adapter.settings.ChangePasswordPresenter;
 import interface_adapter.settings.SettingsViewModel;
+import interface_adapter.workout_history.ViewWorkoutHistoryController;
+import interface_adapter.workout_history.ViewWorkoutHistoryPresenter;
+import interface_adapter.workout_history.WorkoutHistoryViewModel;
 import interface_adapter.workout_summary.WorkoutSummaryViewModel;
 import use_case.change_password.ChangePasswordInteractor;
 import use_case.create_plan.CreatePlanInteractor;
@@ -79,6 +82,7 @@ import use_case.search_exercises.SearchExercisesInteractor;
 import use_case.start_workout.StartWorkoutInteractor;
 import use_case.unfollow_account.UnfollowAccountInteractor;
 import use_case.view_exercise_progress.ViewExerciseProgressInteractor;
+import use_case.view_workout_history.ViewWorkoutHistoryInteractor;
 import view.ExerciseLibraryView;
 import view.ExerciseProgressView;
 import view.FollowingView;
@@ -90,6 +94,7 @@ import view.PlansView;
 import view.RegisterView;
 import view.SettingsView;
 import view.ViewManager;
+import view.WorkoutHistoryView;
 import view.WorkoutSummaryView;
 
 import javax.swing.JFrame;
@@ -192,6 +197,15 @@ public final class WorkoutManagerApp {
         views.addSignedInView(SearchExercisesViewModel.VIEW_NAME, SearchExercisesViewModel.TITLE,
                 new ExerciseLibraryView(libraryModel, searchLibrary, viewManagerModel, responses));
         addExerciseProgressView(session, workouts, responses, viewManagerModel, views);
+
+        // Workout History (#9): same workout store as the Dashboard, so one DAO for both
+        final WorkoutHistoryViewModel historyModel = new WorkoutHistoryViewModel();
+        final ViewWorkoutHistoryController viewHistory = new ViewWorkoutHistoryController(
+                new ViewWorkoutHistoryInteractor(workouts, session,
+                        new ViewWorkoutHistoryPresenter(historyModel, responses::publish)));
+        views.addSignedInView(WorkoutHistoryViewModel.VIEW_NAME, WorkoutHistoryViewModel.TITLE,
+                new WorkoutHistoryView(historyModel, viewHistory, viewManagerModel, responses));
+
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
         views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE,
