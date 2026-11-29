@@ -15,6 +15,12 @@ Tests never call the real WorkoutX API: they use the fakes and saved responses l
 - **Behaviour:** stores the last success output or error message, so the test can check what the interactor reported.
 - **Use it to test:** what the Search Exercises interactor reports. It's private to that test; copy the idea for other use cases.
 
+### `data_access.InMemoryExerciseSearch` (in `src/main`)
+- **Stands in for:** the WorkoutX library, through both `ExerciseSearchDataAccessInterface` (search) and `ExerciseLookupDataAccessInterface` (`findById`). The app can use it when no API key is set.
+- **Behaviour:** 8 built-in exercises. Six copy real WorkoutX IDs and muscles (`0025`, `0047`, `0030`, `0024`, `0026`, `0083`, all Barbell); two are made up here, `bw-push-up` and `bw-crunch` (Body Weight). Search keeps the exercises that match every query part: name contains the text, same body part, same equipment (letter case ignored). `findById` returns `null` for an unknown ID. It never throws.
+- **Use it to test:** use cases or views that need realistic search results or an ID lookup without the network.
+- **Tested by:** `InMemoryExerciseSearchTest` (letter case, partial names, filters together, no match, lookup by ID).
+
 ## Saved API responses
 
 See [`resources/workoutx/README.md`](resources/workoutx/README.md): real WorkoutX responses for testing the JSON parsing and error handling.
