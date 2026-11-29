@@ -65,6 +65,10 @@ As a user, I want to see all my workout plans in one place so I can pick one to 
 
 As a user, I want a quick summary of how my workouts are going when I sign in so I know if I'm on the right track.
 
+### User Story 12
+
+As a beginner, I want to describe my goals in my own words and get a starting plan so I don't have to know which exercises to pick.
+
 ---
 
 ## Use Cases
@@ -180,6 +184,27 @@ As a user, I want a quick summary of how my workouts are going when I sign in so
 - At step 3, if the plan has no name, a name over 50 characters, the same name as another of the user's plans, no exercises, or an exercise with fewer than 1 set or rep or a negative weight, the system explains what is wrong and keeps what the user typed.
 - At step 3, if the plan can't be saved, the system says so and keeps the plan open, and the user can try again.
 
+### Build a Workout Plan with AI
+
+**Actor:** Signed-in user. **Precondition:** Signed in, with an OpenAI API key configured. **Trigger:** On Workout Plans, the user chooses **Build with AI**.
+
+**Success outcome:** A draft plan matching the user's goals opens in the plan editor, using only exercises from the curated set. Nothing is saved until the user saves it.
+
+1. The user describes their goals, such as what they want to improve, how often they train, what equipment they have and how experienced they are.
+2. The system sends the description and the curated exercise list to OpenAI and gets back a plan name and exercises with target sets, reps and, optionally, weight.
+3. The system checks the result and opens it in the plan editor as an unsaved draft.
+4. The user reviews and adjusts the draft and saves it. The use case continues as Create a Workout Plan from step 3.
+
+**Extensions:**
+- At step 1, if the description is empty or over 1000 characters, the system explains the limit and keeps what the user typed.
+- At step 2, if no OpenAI API key is configured, the system says the AI helper is unavailable and the user can build a plan by hand instead.
+- At step 2, if OpenAI can't be reached, rejects the request or times out, the system says so, keeps the description and lets the user try again.
+- At step 2, if the description isn't about training or the model refuses, the system asks the user to describe their fitness goals and keeps what they typed.
+- At step 3, if the result has no exercises, an exercise outside the curated set, a repeated exercise, or targets out of range, the system says it couldn't build a plan, opens nothing and lets the user try again.
+- At step 4, the user can abandon the draft. As in Create a Workout Plan, the system asks to confirm and nothing is saved.
+
+The curated set is 30 popular exercises covering every body part and body weight, dumbbell, barbell, cable and machine equipment. Their metadata was captured once from WorkoutX and is bundled with the app, so building a plan never calls WorkoutX. A plan can have up to 12 exercises, 10 sets, 60 reps (seconds for holds such as a plank) and 300 kg.
+
 ### Edit a Workout Plan
 
 **Actor:** Signed-in user. **Precondition:** Signed in, with at least one plan of their own. **Trigger:** The user opens one of their plans to change it.
@@ -285,7 +310,7 @@ The code points to the latest saved plan. If it changes during preview, look it 
 | Team Member | MVP Use Case |
 |-------------|--------------|
 | Jirat | Change Password (User Settings), List Workout Plans, Dashboard |
-| Demeng | Register an Account, Log In, Log Out |
+| Demeng | Register an Account, Log In, Log Out, Build a Workout Plan with AI (stretch) |
 | Eric | Follow Accounts |
 | David | Find an Exercise |
 | Amgalan | Create a Workout Plan, Edit a Workout Plan, Delete a Workout Plan, Log a Workout |
@@ -384,6 +409,14 @@ Workouts are stored in `workouts` (one in each row):
 
 ---
 
+**API Name:** OpenAI
+
+**Documentation:** [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
+
+**How it is used in the program:** Build with AI sends one request to the Responses API with `gpt-6-luna`. Structured Outputs holds the answer to a JSON schema where each exercise ID must be one of the curated IDs and sets, reps and weight have bounds, so the model can only pick exercises the app has. The app still checks the answer before opening it. Only the user's description and the curated exercise list are sent, with no user ID, email or username, and `store: false` asks OpenAI not to keep the request. The app reads the key from `OPENAI_API_KEY` only (see How to Run).
+
+---
+
 ## Design Diagrams
 
 ### UML Class Diagram
@@ -427,6 +460,20 @@ WORKOUTX_API_KEY=your-key ./mvnw compile exec:exec
 
 In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variables. Never put the key in a tracked file. Without a key, the Exercise Library and the plan editor search a small built-in set of exercises (bench press, squat and rollout variations, push-ups and crunches), so every flow still works offline.
 
+### Build with AI
+
+Build with AI needs your own OpenAI API key, so graders need their own to try it. Set it in the environment before starting the app:
+
+```sh
+OPENAI_API_KEY=your-key ./mvnw compile exec:exec
+```
+
+In an IDE, add `OPENAI_API_KEY` to the run configuration's environment variables. Unlike the Supabase settings, the key has no default in a bundled file, because that file is committed and shipped with the app and an OpenAI key must stay secret. Without a key, **Build with AI** says the AI helper is unavailable and the rest of the app works as normal.
+
+1. Sign in, open **Workout Plans**, and choose **Build with AI**.
+2. Describe your goals, for example `Build muscle, 3 days a week, dumbbells and a pull-up bar, beginner`, and choose **Build plan**.
+3. The draft opens in the plan editor as a new plan. Change anything you like, then choose **Save plan**.
+
 ### Workout demo
 
 1. Sign in, open **Exercise Library**, and search for `bench`. Select a result to read its muscles and instructions.
@@ -455,6 +502,7 @@ In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variabl
 - Apply the [profile](supabase/migrations/20261123190718_account_profiles.sql), [Following](supabase/migrations/20261124190842_follow_accounts.sql), [Unfollow](supabase/migrations/20261126233716_unfollow_accounts.sql), [workout plans](supabase/migrations/20261127200000_workout_plans.sql), [workout plan sharing](supabase/migrations/20261128052227_share_workout_plans.sql), and [workouts](supabase/migrations/20261128150000_workouts.sql) migrations in filename order when setting up a Supabase project. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to use a different project.
 - Following's unit tests use an in-memory DAO. Its HTTP tests use a loopback server. The [SQL privacy suite](supabase/tests/following_privacy.sql) checks ownership and database constraints in a migrated test project.
 - Plan storage's HTTP tests use the same loopback server. The [plan SQL privacy suite](supabase/tests/workout_plans_privacy.sql) checks plan ownership, starter plans, and name rules in a migrated test project.
+- Build with AI's unit tests use a scripted plan generator. The OpenAI HTTP tests use the same loopback server, so they never send a real request.
 - Workout storage's HTTP tests use the same loopback server. The [workout SQL privacy suite](supabase/tests/workouts_privacy.sql) checks that workouts are private to their owner and can't be edited or deleted in a migrated test project.
 
 ### Using the signed-in user

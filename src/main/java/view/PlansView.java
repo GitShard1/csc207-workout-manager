@@ -2,6 +2,9 @@ package view;
 
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.build_ai_plan.BuildAiPlanController;
+import interface_adapter.build_ai_plan.BuildAiPlanState;
+import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
 import interface_adapter.log_workout.StartWorkoutController;
 import interface_adapter.plan_editor.DeletePlanController;
 import interface_adapter.plan_editor.OpenPlanController;
@@ -16,16 +19,22 @@ import interface_adapter.plans.PlansViewModel;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -34,13 +43,15 @@ import java.util.function.Supplier;
  * The View for Workout Plans: lists the user's plans (List Plans).
  * New / Edit / Delete / Start workout on a plan run Amgalan's plan and workout use cases, this page just starts
  * them. The Open and Delete controllers should be wired with {@code PlansOpenPlanPresenter} and
- * {@code PlansDeletePlanPresenter}, so their failures show on this page.
+ * {@code PlansDeletePlanPresenter}, so their failures show on this page. Build with AI opens a dialog where the
+ * user describes their goals, and a built plan opens in the plan editor as a new plan.
  */
-public final class PlansView extends JPanel {
+public class PlansView extends JPanel {
     private final DefaultListModel<String> listModel = new DefaultListModel<>();
     private final JList<String> planList = new JList<>(listModel);
     private final JLabel error = new JLabel(" ");
     private final JButton newPlan = new JButton("New plan");
+    private final JButton buildWithAi = new JButton("Build with AI");
     private final JButton editPlan = new JButton("Edit plan");
     private final JButton deletePlan = new JButton("Delete");
     private final JButton startWorkout = new JButton("Start workout");
@@ -53,6 +64,8 @@ public final class PlansView extends JPanel {
     private final PageCalls calls;
     private final PageResponses responses;
     private final PlanSharingPanel sharing;
+    private final AiPlanPanel aiPlan;
+    private JDialog aiPlanDialog;
     private UUID copiedPlan;
 
     public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
@@ -69,12 +82,27 @@ public final class PlansView extends JPanel {
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel,
                      PlanSharingController sharingController, PlanSharingViewModel sharingModel,
                      PageResponses responses, Supplier<UUID> currentUser) {
+        this(plansViewModel, listPlansController, openPlanController, deletePlanController, startWorkoutController,
+                planEditorViewModel, viewManagerModel, sharingController, sharingModel, responses, currentUser,
+                null, null);
+    }
+
+    /** A null {@code aiPlanController} leaves out Build with AI, which needs {@code responses} to run. */
+    public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
+                     OpenPlanController openPlanController, DeletePlanController deletePlanController,
+                     StartWorkoutController startWorkoutController,
+                     PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel,
+                     PlanSharingController sharingController, PlanSharingViewModel sharingModel,
+                     PageResponses responses, Supplier<UUID> currentUser,
+                     BuildAiPlanController aiPlanController, BuildAiPlanViewModel aiPlanViewModel) {
         super(new BorderLayout(0, 8));
         this.listPlansController = listPlansController;
         this.responses = responses;
         sharing = sharingController == null ? null
                 : new PlanSharingPanel(sharingController, sharingModel, this::runSharing,
                         this::refreshAfterCopy, currentUser, responses::generation);
+        aiPlan = aiPlanController == null || responses == null ? null
+                : new AiPlanPanel(aiPlanViewModel, aiPlanController, this::runAiPlan, this::hideAiPlanDialog);
         setBorder(new EmptyBorder(16, 20, 16, 20));
 
         final JPanel header = new JPanel();
@@ -99,6 +127,9 @@ public final class PlansView extends JPanel {
             actions.add(startWorkout);
         }
         actions.add(newPlan);
+        if (aiPlan != null) {
+            actions.add(buildWithAi);
+        }
         actions.add(editPlan);
         actions.add(deletePlan);
         actions.add(refresh);
@@ -108,6 +139,12 @@ public final class PlansView extends JPanel {
         newPlan.addActionListener(event -> {
             planEditorViewModel.setState(PlanEditorState.empty());
             viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
+        });
+
+        // Build with AI: the dialog stays open until a plan is built (which leaves this page) or it's cancelled
+        buildWithAi.addActionListener(event -> {
+            aiPlanViewModel.setState(BuildAiPlanState.empty());
+            showAiPlanDialog(aiPlan);
         });
 
         // Edit plan: Open Plan loads it into the editor and switches there
@@ -150,6 +187,10 @@ public final class PlansView extends JPanel {
                     if (sharing != null) {
                         sharing.leave();
                     }
+                    if (aiPlan != null) {
+                        aiPlan.clear();
+                        hideAiPlanDialog();
+                    }
                     plansViewModel.setState(PlansState.empty());
                 },
                 () -> plansViewModel.setState(PlansState.empty()));
@@ -178,6 +219,39 @@ public final class PlansView extends JPanel {
             calls.run(controllerCalls, onFailure);
         } else {
             calls.run(controllerCalls, onFailure, responses);
+        }
+    }
+
+    private void runAiPlan(Runnable controllerCall) {
+        calls.run(controllerCall, aiPlan::showRequestFailure, responses);
+    }
+
+    /** Shows the Build with AI dialog with this content. Tests override it, since a dialog needs a display. */
+    void showAiPlanDialog(JPanel content) {
+        if (aiPlanDialog == null) {
+            aiPlanDialog = new JDialog(SwingUtilities.getWindowAncestor(this), "Build with AI",
+                    Dialog.ModalityType.APPLICATION_MODAL);
+            aiPlanDialog.setContentPane(content);
+            aiPlanDialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+            aiPlanDialog.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosing(WindowEvent event) {
+                    if (!aiPlan.isBusy()) {
+                        hideAiPlanDialog();
+                    }
+                }
+            });
+            aiPlanDialog.pack();
+        }
+        aiPlanDialog.setLocationRelativeTo(this);
+        // Runs once the modal dialog is showing, since setVisible blocks until it closes
+        SwingUtilities.invokeLater(aiPlan::focusGoals);
+        aiPlanDialog.setVisible(true);
+    }
+
+    void hideAiPlanDialog() {
+        if (aiPlanDialog != null) {
+            aiPlanDialog.setVisible(false);
         }
     }
 
@@ -227,7 +301,11 @@ public final class PlansView extends JPanel {
     private void setBusy(boolean busy) {
         planList.setEnabled(!busy);
         newPlan.setEnabled(!busy);
+        buildWithAi.setEnabled(!busy);
         refresh.setEnabled(!busy);
+        if (aiPlan != null) {
+            aiPlan.setBusy(busy);
+        }
         if (sharing != null) {
             sharing.setBusy(busy);
         }

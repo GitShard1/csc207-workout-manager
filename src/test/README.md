@@ -76,3 +76,11 @@ Record the tested commit, migration IDs, JDK and database versions, checks run, 
 - `StartWorkoutInteractorTest` and `FinishWorkoutInteractorTest` use in-memory plan and workout DAOs and a recording presenter. They check ownership, starter plans, last time's sets and date, skipped exercises, invalid sets, personal records, and failures to load or save.
 - The controller and presenter tests check the use-case input and the resulting view states, including the discard prompt and what stays on screen after an error.
 - `LogWorkoutViewTest` and `WorkoutSummaryViewTest` use real Swing controls with the real presenters and scripted use cases. They check ticking and locking sets, the rest timer, adding and removing sets, switching exercises, finishing, discarding, and the summary.
+
+## Build a Workout Plan with AI
+
+- `BuildAiPlanInteractorTest` uses a scripted plan generator and two curated exercises. It checks the draft and its exercise names, that nothing is sent without a key or with an empty or over-long description, each generator failure's message, and every way a result can break the rules (unknown or repeated exercise, targets out of range, no exercises, too many, bad name).
+- `BuildAiPlanPresenterTest` checks that a built plan opens in the editor as a new, unsaved plan and that a failure stays in the dialog.
+- `OpenAiPlanGeneratorTest` uses the loopback server. It checks that the request carries only the goals and exercises, with `store: false` and a schema limited to the given IDs and bounds, and how refusals, off-topic answers, incomplete answers, malformed text, HTTP errors, timeouts and a missing key are reported. No real OpenAI request is sent.
+- `CuratedExerciseLibraryTest` checks the bundled set: 20 to 30 unique exercises, every body part, the common equipment, and full WorkoutX metadata for each.
+- `BuildAiPlanViewTest` drives Workout Plans, the Build with AI dialog and the plan editor with the real interactor and curated exercises. It checks the draft, saving it through Create Plan, a failure keeping the description, the character count and OpenAI notice, and that leaving the page forgets the description.
