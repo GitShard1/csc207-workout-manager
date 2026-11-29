@@ -21,11 +21,16 @@ Tests never call the real WorkoutX API: they use the fakes and saved responses l
 - **Use it to test:** use cases or views that need realistic search results or an ID lookup without the network.
 - **Tested by:** `InMemoryExerciseSearchTest` (letter case, partial names, filters together, no match, lookup by ID).
 
+### Fake `Transport` (a lambda in `WorkoutXExerciseSearchTest`)
+- **Stands in for:** `WorkoutXExerciseSearch.Transport`, the one place that sends HTTP requests.
+- **Behaviour:** records every `HttpRequest` it receives and answers with a status code and body the test chooses (usually a saved response below), or throws `IOException` / `InterruptedException` to act like no network or a cancelled thread.
+- **Use it to test:** the URL and header `WorkoutXExerciseSearch` sends, how each HTTP status is handled, and that `findById` sends no request. No real request is ever sent.
+
 ## Saved API responses
 
 See [`resources/workoutx/README.md`](resources/workoutx/README.md): real WorkoutX responses for testing the JSON parsing and error handling.
 
-`WorkoutXExerciseParserTest` loads them from the classpath (`/workoutx/<file>`) and checks that the parser reads every field of a real response, turns "Upper Legs" into `BodyPart.UPPER_LEGS`, gives an empty list for no results, and rejects the 401 error body and unknown body parts.
+`WorkoutXExerciseParserTest` loads them from the classpath (`/workoutx/<file>`) and checks that the parser reads every field of a real response, turns "Upper Legs" into `BodyPart.UPPER_LEGS`, gives an empty list for no results, and rejects the 401 error body and unknown body parts. `WorkoutXExerciseSearchTest` feeds the same files through the fake `Transport`.
 
 ## Unfollow an Account
 
