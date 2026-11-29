@@ -51,17 +51,13 @@ As a signed-in user, I want to follow accounts by username and remove bookmarks 
 
 ### User Story 8
 
-*Planned.* As a user, I want to be able to respond to friend requests so I can choose whether I want to stay in touch or not.
+As a signed-in user, I want to share one workout plan by code so another signed-in user can preview it and save their own copy.
 
 ### User Story 9
 
-As a signed-in user, I want to share one workout plan by code so another signed-in user can preview it and save their own copy.
-
-### User Story 10
-
 As a user, I want to change my password and other account settings so that my account stays up to date.
 
-### User Story 11
+### User Story 10
 
 As a user, I want to see all my workout plans in one place so I can pick one to start, edit or delete.
 
@@ -256,10 +252,6 @@ The actor is a signed-in user with a bookmark in their private Following list. T
 - If the request fails, the app shows a retry message and keeps the bookmark selected.
 - If the user is signed out, the app asks them to sign in and clears the displayed accounts.
 
-### Respond to a Friend Request (Planned)
-
-The user views pending friend requests and accepts or declines each one. Accepting makes the two users friends, so they can see each other's profiles, plans and recent workouts.
-
 ### Share a Workout Plan
 
 1. Open **Workout Plans** from the sidebar, select a plan you own, and generate a share code.
@@ -350,20 +342,6 @@ Instance Attributes:
 - Followed ID (UUID)
 
 The pair is directional and requires two different accounts. The database stores each pair once.
-
-### FriendRequest (Planned)
-Instance Attributes:
-- FriendReqID (UUID)
-- Sender ID (UUID)
-- Target ID (UUID)
-- Status (RequestStatus enum: PENDING, ACCEPTED, DECLINED, CANCELLED)
-- Created At (Instant)
-
-### Friendship (Planned)
-Instance Attributes:
-- User A (UUID, always the smaller of the two IDs)
-- User B (UUID, always the larger of the two IDs)
-- Since (Instant)
 
 ---
 
