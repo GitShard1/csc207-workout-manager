@@ -14,6 +14,7 @@ import java.util.UUID;
  * Reads typed fields out of a stored JSON row, and says exactly which field is wrong when one is.
  * Shared by the JSON converters (ExerciseJson, WorkoutJson). Copied from PlanJson's readers,
  * so PlanJson can move onto this later too.
+ * Strict on purpose, unlike SupabaseJson, which reads API replies leniently (anything bad reads as null).
  */
 final class JsonFields {
     private JsonFields() { }
