@@ -34,7 +34,7 @@ class EditPlanInteractorTest {
             List.of(new PlannedExercise(BENCH_PRESS, 3, 8, 60.0)), false, false, null);
 
     private final FakePlanDataAccessObject planDataAccessObject = new FakePlanDataAccessObject();
-    private final ExerciseLookupDataAccessInterface exerciseLookup =
+    private ExerciseLookupDataAccessInterface exerciseLookup =
             exerciseId -> Map.of("0025", BENCH_PRESS, "0043", SQUAT).get(exerciseId);
     private final RecordingPresenter presenter = new RecordingPresenter();
     private CurrentUserDataAccessInterface currentUserDataAccessObject = () -> Optional.of(USER);
@@ -133,6 +133,41 @@ class EditPlanInteractorTest {
 
         assertEquals("You already have a plan called \"Leg Day\".", presenter.error);
         assertNull(planDataAccessObject.updated);
+    }
+
+    @Test
+    void savedExercisesAreReusedWhenTheLookupDoesNotKnowThemTest() {
+        // After a restart the exercise library only knows what it has searched for since
+        exerciseLookup = exerciseId -> null;
+
+        save(pushDay.getWorkoutPlanID(), "Push Day", List.of(entry("0025", 4, 6, 65.0)));
+
+        assertSame(BENCH_PRESS, planDataAccessObject.updated.getExercises().get(0).getExercise());
+        assertEquals(4, planDataAccessObject.updated.getExercises().get(0).getTargetSets());
+        assertNull(presenter.error);
+    }
+
+    @Test
+    void savedExerciseIsUsedBeforeTheLookupTest() {
+        Exercise newerBenchPress = new Exercise("0025", "Bench Press", "Renamed in the library.",
+                BodyPart.CHEST, "Pectorals", List.of(), "Barbell", "compound", List.of());
+        exerciseLookup = exerciseId -> newerBenchPress;
+
+        save(pushDay.getWorkoutPlanID(), "Push Day", List.of(entry("0025", 3, 8, 60.0)));
+
+        assertSame(BENCH_PRESS, planDataAccessObject.updated.getExercises().get(0).getExercise());
+        assertNull(presenter.error);
+    }
+
+    @Test
+    void addedExerciseComesFromTheLookupTest() {
+        exerciseLookup = exerciseId -> "0043".equals(exerciseId) ? SQUAT : null;
+
+        save(pushDay.getWorkoutPlanID(), "Push Day", List.of(entry("0025", 3, 8, 60.0), entry("0043", 5, 5, 100.0)));
+
+        assertSame(BENCH_PRESS, planDataAccessObject.updated.getExercises().get(0).getExercise());
+        assertSame(SQUAT, planDataAccessObject.updated.getExercises().get(1).getExercise());
+        assertNull(presenter.error);
     }
 
     @Test
