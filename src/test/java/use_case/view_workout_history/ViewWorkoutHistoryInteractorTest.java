@@ -64,9 +64,9 @@ class ViewWorkoutHistoryInteractorTest {
         ViewWorkoutHistoryOutputData.DoneExercise squat = first.getExercises().get(0);
         assertEquals("Squat", squat.getName());
         assertEquals(2, squat.getSets().size());
-        assertEquals(100, squat.getSets().get(0).getWeight());
-        assertEquals(5, squat.getSets().get(0).getReps());
-        assertEquals(80, squat.getSets().get(1).getWeight());
+        assertEquals(100, squat.getSets().get(0).weight());
+        assertEquals(5, squat.getSets().get(0).reps());
+        assertEquals(80, squat.getSets().get(1).weight());
         assertNull(presenter.error);
     }
 

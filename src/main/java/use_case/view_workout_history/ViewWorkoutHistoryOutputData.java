@@ -1,5 +1,7 @@
 package use_case.view_workout_history;
 
+import use_case.workout_common.SetEntry;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -53,12 +55,12 @@ public class ViewWorkoutHistoryOutputData {
         }
     }
 
-    /** One exercise in a past workout, with its sets in order. */
+    /** One exercise in a past workout, with its sets in order (the shared SetEntry, same as Log Workout). */
     public static class DoneExercise {
         private final String name;
-        private final List<DoneSet> sets;
+        private final List<SetEntry> sets;
 
-        public DoneExercise(String name, List<DoneSet> sets) {
+        public DoneExercise(String name, List<SetEntry> sets) {
             this.name = name;
             this.sets = List.copyOf(sets);
         }
@@ -67,27 +69,8 @@ public class ViewWorkoutHistoryOutputData {
             return name;
         }
 
-        public List<DoneSet> getSets() {
+        public List<SetEntry> getSets() {
             return sets;
-        }
-    }
-
-    /** One completed set: weight in kg and reps. */
-    public static class DoneSet {
-        private final double weight;
-        private final int reps;
-
-        public DoneSet(double weight, int reps) {
-            this.weight = weight;
-            this.reps = reps;
-        }
-
-        public double getWeight() {
-            return weight;
-        }
-
-        public int getReps() {
-            return reps;
         }
     }
 }

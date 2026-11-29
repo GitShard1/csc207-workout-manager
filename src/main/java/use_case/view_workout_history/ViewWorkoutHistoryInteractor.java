@@ -1,10 +1,10 @@
 package use_case.view_workout_history;
 
-import entity.ExerciseSet;
 import entity.LoggedExercise;
 import entity.User;
 import entity.Workout;
 import use_case.account.CurrentUserDataAccessInterface;
+import use_case.workout_common.SetEntries;
 import use_case.workout_common.WorkoutStorageUnavailableException;
 
 import java.util.ArrayList;
@@ -58,11 +58,8 @@ public class ViewWorkoutHistoryInteractor implements ViewWorkoutHistoryInputBoun
     private static List<ViewWorkoutHistoryOutputData.DoneExercise> doneExercises(Workout workout) {
         List<ViewWorkoutHistoryOutputData.DoneExercise> exercises = new ArrayList<>();
         for (LoggedExercise exercise : workout.getExercises()) {
-            List<ViewWorkoutHistoryOutputData.DoneSet> sets = new ArrayList<>();
-            for (ExerciseSet set : exercise.getCompletedSets()) {
-                sets.add(new ViewWorkoutHistoryOutputData.DoneSet(set.getWeight(), set.getReps()));
-            }
-            exercises.add(new ViewWorkoutHistoryOutputData.DoneExercise(exercise.getExercise().getName(), sets));
+            exercises.add(new ViewWorkoutHistoryOutputData.DoneExercise(exercise.getExercise().getName(),
+                    SetEntries.from(exercise.getCompletedSets())));
         }
 
         return exercises;
