@@ -24,6 +24,16 @@ public class SearchExercisesViewModel extends ViewModel<SearchExercisesState> {
     /** The body-part dropdown: {@link #ANY} first, then every body part's label. */
     public static final List<String> BODY_PART_CHOICES = bodyPartChoices();
 
+    /**
+     * The equipment dropdown: {@link #ANY} first, then WorkoutX's equipment list. The search ignores letter case,
+     * so these labels only need to match WorkoutX's spelling.
+     */
+    public static final List<String> EQUIPMENT_CHOICES = List.of(ANY, "Barbell", "Body Weight", "Cable",
+            "Dumbbell", "EZ Barbell", "Kettlebell", "Leverage Machine", "Medicine Ball", "Olympic Barbell",
+            "Resistance Band", "Roller", "Rope", "SkiErg Machine", "Sled Machine", "Smith Machine", "Stability Ball",
+            "Stationary Bike", "Stepmill Machine", "Tire", "Trap Bar", "Upper Body Ergometer", "Weighted",
+            "Wheel Roller");
+
     /** Starts with nothing searched. */
     public SearchExercisesViewModel() {
         super(VIEW_NAME, SearchExercisesState.empty());

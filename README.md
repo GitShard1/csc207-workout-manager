@@ -380,7 +380,7 @@ Workouts are stored in `workouts` (one in each row):
 
 **Documentation:** [Link](https://workoutxapp.com/docs.html)
 
-**How it is used in the program:** Searches the exercise library by name, body part and equipment, and provides each exercise's muscles, equipment, instructions and picture. Search results are cached while the app runs, so repeating a search doesn't use another of the API key's requests. The team has called it successfully; saved responses are in `src/test/resources/workoutx/`.
+**How it is used in the program:** Searches the exercise library by name, body part and equipment, and provides each exercise's muscles, equipment, instructions and picture. Search results are cached while the app runs, so repeating a search doesn't use another of the API key's requests. The app reads the key from `WORKOUTX_API_KEY` and uses a built-in exercise list when it isn't set (see How to Run). The team has called it successfully; saved responses are in `src/test/resources/workoutx/`.
 
 ---
 
@@ -416,6 +416,23 @@ Install JDK 25, then run this from the repository root (use `.\mvnw.cmd` on Wind
 ```
 
 You can also open `pom.xml` as a Maven project in your IDE and run `app.WorkoutManagerApp`. The app connects to the team's Supabase project by default. Unfollow requires the migration listed below.
+
+### Exercise library
+
+To search the full WorkoutX library, set your WorkoutX key in the environment before starting the app:
+
+```sh
+WORKOUTX_API_KEY=your-key ./mvnw compile exec:exec
+```
+
+In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variables. Never put the key in a tracked file. Without a key, the Exercise Library and the plan editor search a small built-in set of exercises (bench press, squat and rollout variations, push-ups and crunches), so every flow still works offline.
+
+### Workout demo
+
+1. Sign in, open **Exercise Library**, and search for `bench`. Select a result to read its muscles and instructions.
+2. Open **Workout Plans**, choose **New plan**, name it, and choose **Add exercise...**. Search, select an exercise and choose **Add to plan**. It joins the plan at 3 sets of 10 reps, which you can change in the table. Choose **Done**, then **Save plan**.
+3. Select the plan and choose **Start workout**. Enter the weight and reps for a few sets and tick them done, then choose **Finish & save** to see the summary.
+4. Start the same plan again. Each set now shows what you did last time.
 
 ### Following demo
 

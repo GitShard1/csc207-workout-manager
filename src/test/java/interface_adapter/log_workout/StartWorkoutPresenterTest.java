@@ -7,6 +7,7 @@ import use_case.start_workout.StartWorkoutOutputData;
 import use_case.workout_common.SetEntry;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -105,5 +106,20 @@ class StartWorkoutPresenterTest {
         assertEquals("Plan not found.", logWorkoutViewModel.getState().error());
         assertEquals(1, logWorkoutViewModel.getState().exercises().size());
         assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+    }
+
+    @Test
+    void heldSuccessChangesNothingUntilPublished() {
+        final List<Runnable> held = new ArrayList<>();
+        final StartWorkoutPresenter heldPresenter = new StartWorkoutPresenter(logWorkoutViewModel,
+                viewManagerModel, held::add);
+
+        heldPresenter.prepareSuccessView(workout(benchPress(List.of(), null)));
+
+        assertNull(logWorkoutViewModel.getState().planId());
+        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        held.forEach(Runnable::run);
+        assertEquals(planId, logWorkoutViewModel.getState().planId());
+        assertEquals(LogWorkoutViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 }
