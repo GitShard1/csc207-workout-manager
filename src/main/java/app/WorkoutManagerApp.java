@@ -8,9 +8,13 @@ import data_access.SupabaseFollowingDao;
 import data_access.SupabasePlanDao;
 import data_access.SupabasePlanSharingDao;
 import data_access.SupabaseProfileDao;
+import data_access.SupabaseWorkoutDao;
 import entity.User;
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.exercise_progress.ExerciseProgressController;
+import interface_adapter.exercise_progress.ExerciseProgressPresenter;
+import interface_adapter.exercise_progress.ExerciseProgressViewModel;
 import interface_adapter.following.FollowingController;
 import interface_adapter.following.FollowingPresenter;
 import interface_adapter.following.FollowingViewModel;
@@ -55,10 +59,11 @@ import use_case.plan_common.ExerciseLookupDataAccessInterface;
 import use_case.plan_sharing.PlanSharingInteractor;
 import use_case.register.RegisterInteractor;
 import use_case.unfollow_account.UnfollowAccountInteractor;
+import use_case.view_exercise_progress.ViewExerciseProgressInteractor;
+import view.ExerciseProgressView;
 import view.FollowingView;
 import view.HomeView;
 import view.LogInView;
-import view.PlaceholderView;
 import view.PlanEditorView;
 import view.PlansView;
 import view.RegisterView;
@@ -133,7 +138,7 @@ public final class WorkoutManagerApp {
         // Sidebar buttons show in this order, each labelled with its screen's TITLE
         views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, new HomeView(homeViewModel, logOut));
         addPlanViews(client, session, viewManagerModel, views);
-        views.addSignedInView("Progress History", "Progress History", new PlaceholderView("Progress History"));
+        addExerciseProgressView(client, session, viewManagerModel, views);
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
         views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE,
@@ -178,5 +183,16 @@ public final class WorkoutManagerApp {
                         share, sharingModel, responses, currentUser));
         views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
                 new PlanEditorView(editorModel, create, edit, navigation, responses));
+    }
+
+    private static void addExerciseProgressView(SupabaseClient client, InMemorySessionStore session,
+                                                ViewManagerModel navigation, ViewManager views) {
+        final SupabaseWorkoutDao workouts = new SupabaseWorkoutDao(client, session);
+        final ExerciseProgressViewModel model = new ExerciseProgressViewModel();
+        final ExerciseProgressPresenter presenter = new ExerciseProgressPresenter(model);
+        final ExerciseProgressController controller = new ExerciseProgressController(
+                new ViewExerciseProgressInteractor(session, workouts::getWorkouts, presenter));
+        views.addSignedInView(ExerciseProgressViewModel.VIEW_NAME, ExerciseProgressViewModel.TITLE,
+                new ExerciseProgressView(model, controller, navigation));
     }
 }

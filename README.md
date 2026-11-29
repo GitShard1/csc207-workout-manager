@@ -445,10 +445,9 @@ You can also open `pom.xml` as a Maven project in your IDE and run `app.WorkoutM
 
 ### Exercise progress integration
 
-The Progress History placeholder is the app's entry point for **View Exercise Progress**. Once the saved-workout DAO
-is available, assemble the controller, interactor, presenter, view model, and view in
-[`WorkoutManagerApp`](src/main/java/app/WorkoutManagerApp.java). Pass the session and `dao::getWorkouts` to the interactor
-and register the view with `ViewManager.addSignedInView` in place of the placeholder entry.
+The signed-in **Progress History** sidebar entry opens the exercise picker and progress chart.
+[`WorkoutManagerApp`](src/main/java/app/WorkoutManagerApp.java) gives the interactor the current session and
+`SupabaseWorkoutDao.getWorkouts` to load saved workouts for the signed-in account.
 
 For the persistence demo, log the same exercise on two dates, including two sessions on one date. Confirm that the
 chart shows the heaviest set per date after signing out and signing back in. Sign in as another user and verify that
