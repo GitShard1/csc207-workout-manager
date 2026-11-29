@@ -61,6 +61,10 @@ As a user, I want to change my password and other account settings so that my ac
 
 As a user, I want to see all my workout plans in one place so I can pick one to start, edit or delete.
 
+### User Story 11
+
+As a user, I want a quick summary of how my workouts are going when I sign in so I know if I'm on the right track.
+
 ---
 
 ## Use Cases
@@ -145,6 +149,20 @@ As a user, I want to see all my workout plans in one place so I can pick one to 
 **Extensions:**
 - At step 1, if the user has no plans, the list is empty and the system suggests making one.
 - At step 1, if plans can't be reached, the system says so and the user can open the page again to retry.
+
+### View the Dashboard
+
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user signs in or opens Dashboard.
+
+**Success outcome:** The user sees how many workouts they did this month and how much weight they lifted, each compared with last month, and their latest workouts. Nothing in the system changes.
+
+1. The system loads the user's workouts.
+2. The system shows this month's workout count and total weight lifted (weight times reps over every set), each with the change from last month.
+3. The system lists the user's five latest workouts with the date, plan name, number of exercises and weight lifted.
+
+**Extensions:**
+- At step 1, if the user has no workouts, the counts are 0 and the system says there are none yet.
+- At step 1, if workouts can't be reached, the system says so and the user can open the page again to retry.
 
 ### Create a Workout Plan
 
