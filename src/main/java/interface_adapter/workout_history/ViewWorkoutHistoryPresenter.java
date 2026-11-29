@@ -50,7 +50,16 @@ public class ViewWorkoutHistoryPresenter implements ViewWorkoutHistoryOutputBoun
                     workout.getPlanName(), exerciseLines));
         }
 
-        workoutHistoryViewModel.setState(new WorkoutHistoryState(items, true, null));
+        // #9 step 6: total workouts + heaviest weight per exercise, same "Squat: 100 kg" wording as the summary page
+        int total = outputData.getTotalWorkouts();
+        String totalWorkouts = total + (total == 1 ? " workout" : " workouts");
+
+        List<String> bestLifts = new ArrayList<>();
+        for (ViewWorkoutHistoryOutputData.BestLift bestLift : outputData.getBestLifts()) {
+            bestLifts.add(bestLift.getName() + ": " + WorkoutFormat.weight(bestLift.getWeight()) + " kg");
+        }
+
+        workoutHistoryViewModel.setState(new WorkoutHistoryState(items, totalWorkouts, bestLifts, true, null));
     }
 
     @Override
@@ -60,7 +69,6 @@ public class ViewWorkoutHistoryPresenter implements ViewWorkoutHistoryOutputBoun
 
     // Keeps whatever was listed, just adds the error
     private void applyFail(String errorMessage) {
-        WorkoutHistoryState old = workoutHistoryViewModel.getState();
-        workoutHistoryViewModel.setState(new WorkoutHistoryState(old.getWorkouts(), old.isLoaded(), errorMessage));
+        workoutHistoryViewModel.setState(workoutHistoryViewModel.getState().withError(errorMessage));
     }
 }

@@ -41,11 +41,25 @@ class ViewWorkoutHistoryPresenterTest {
     }
 
     @Test
+    void totalAndBestLiftsAreWordedForThePageTest() {
+        presenter.prepareSuccessView(new ViewWorkoutHistoryOutputData(List.of(
+                new ViewWorkoutHistoryOutputData.PastWorkout(UUID.randomUUID(), LocalDate.of(2026, 11, 27),
+                        "Leg day", List.of())),
+                List.of(new ViewWorkoutHistoryOutputData.BestLift("Pull-up", 0),
+                        new ViewWorkoutHistoryOutputData.BestLift("Squat", 102.5))));
+
+        // "1 workout" not "1 workouts"
+        assertEquals("1 workout", viewModel.getState().getTotalWorkouts());
+        assertEquals(List.of("Pull-up: 0 kg", "Squat: 102.5 kg"), viewModel.getState().getBestLifts());
+    }
+
+    @Test
     void noWorkoutsIsLoadedButEmptyTest() {
         presenter.prepareSuccessView(new ViewWorkoutHistoryOutputData(List.of(), List.of()));
 
         assertTrue(viewModel.getState().isLoaded());
         assertTrue(viewModel.getState().getWorkouts().isEmpty());
+        assertEquals("0 workouts", viewModel.getState().getTotalWorkouts());
     }
 
     @Test
