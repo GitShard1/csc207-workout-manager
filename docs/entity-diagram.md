@@ -62,18 +62,6 @@ classDiagram
         UUID followerId
         UUID followedId
     }
-    class FriendRequest {
-        UUID friendReqID
-        UUID senderID
-        UUID targetID
-        String status
-        Instant createdAt
-    }
-    class Friendship {
-        UUID userA
-        UUID userB
-        Instant since
-    }
 
     User "1" *-- "0..*" WorkoutPlan : workoutPlans
     User "1" *-- "0..*" Workout : workoutHistory
@@ -87,6 +75,4 @@ classDiagram
     %% ID-only references (no object link)
     Workout ..> WorkoutPlan : planID
     Follow ..> User : followerId, followedId
-    FriendRequest ..> User : senderID, targetID
-    Friendship ..> User : userA, userB
 ```

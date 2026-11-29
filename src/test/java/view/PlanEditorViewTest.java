@@ -1,5 +1,6 @@
 package view;
 
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.plan_editor.CreatePlanController;
@@ -10,6 +11,7 @@ import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.OpenPlanPresenter;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
+import interface_adapter.plans.PlansViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.create_plan.CreatePlanInputData;
 import use_case.create_plan.CreatePlanOutputData;
@@ -32,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -92,6 +95,52 @@ class PlanEditorViewTest {
         });
         assertEquals(PLAN_ID, openedId);
         assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+    }
+
+    @Test
+    void ownedPlanSaveFailureKeepsPlanIdentityAndEditsForRetry() throws Exception {
+        final var attempts = new AtomicInteger();
+        final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
+        final EditPlanPresenter presenter = new EditPlanPresenter(viewModel, viewManagerModel, responses::publish);
+        final EditPlanController controller = new EditPlanController(input -> {
+            assertEquals(PLAN_ID, input.planId());
+            assertEquals("Edited copy", input.name());
+            assertEquals("0025", input.exercises().getFirst().exerciseId());
+            assertEquals(4, input.exercises().getFirst().sets());
+            if (attempts.getAndIncrement() == 0) {
+                presenter.prepareFailView("Could not save your changes.");
+            } else {
+                presenter.prepareSuccessView(new EditPlanOutputData(input.planId(), input.name(),
+                        List.of(new EditPlanOutputData.ExerciseEntry("0025", "Barbell Bench Press", 4, 8, 60.0))));
+            }
+        });
+        onEdt(() -> {
+            view = new PlanEditorView(viewModel, new CreatePlanController(request -> { }), controller,
+                    viewManagerModel, responses);
+            viewModel.setState(new PlanEditorState(PLAN_ID, "Push Day", List.of(
+                    new PlanEditorState.ExerciseRow("0025", "Barbell Bench Press", 3, 8, 60.0)), null));
+            viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
+            field(view, "Plan name").setText("Edited copy");
+            table(view).getModel().setValueAt(4, 0, SETS_COLUMN);
+            button(view, "Save plan").doClick(0);
+        });
+        await(() -> button(view, "Save plan").isEnabled());
+        onEdt(() -> {
+            assertEquals("Error: Could not save your changes.", label(view, "Plan editor status").getText());
+            assertEquals(PLAN_ID, viewModel.getState().planId());
+            assertEquals("Edited copy", field(view, "Plan name").getText());
+            assertEquals(4, table(view).getModel().getValueAt(0, SETS_COLUMN));
+            button(view, "Save plan").doClick(0);
+        });
+        await(() -> button(view, "Save plan").isEnabled());
+        onEdt(() -> {
+            assertEquals("Plan saved.", label(view, "Plan editor status").getText());
+            assertEquals("Edited copy", viewModel.getState().name());
+            assertEquals(2, attempts.get());
+            button(view, "Back to Workout Plans").doClick(0);
+            assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
+            assertTrue(viewModel.getState().isNewPlan());
+        });
     }
 
     @Test
@@ -198,16 +247,16 @@ class PlanEditorViewTest {
         assertEquals("Leg Day", created.name());
         assertTrue(created.exercises().isEmpty());
         assertNull(editPlan.lastInput);
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
-    void cancelGoesHomeTest() throws Exception {
+    void cancelGoesToWorkoutPlansTest() throws Exception {
         build();
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
         onEdt(() -> button(view, "Cancel").doClick(0));
 
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
@@ -217,7 +266,7 @@ class PlanEditorViewTest {
         onEdt(() -> button(view, "Cancel").doClick(0));
 
         assertEquals(0, discardAsked);
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
@@ -236,7 +285,7 @@ class PlanEditorViewTest {
     }
 
     @Test
-    void confirmedDiscardClearsAndGoesHomeTest() throws Exception {
+    void confirmedDiscardClearsAndGoesToWorkoutPlansTest() throws Exception {
         build();
         discardConfirmed = true;
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
@@ -245,7 +294,7 @@ class PlanEditorViewTest {
             button(view, "Cancel").doClick(0);
         });
 
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
         assertEquals(PlanEditorState.empty(), viewModel.getState());
         onEdt(() -> assertEquals("", field(view, "Plan name").getText()));
     }
@@ -259,7 +308,7 @@ class PlanEditorViewTest {
         });
 
         assertEquals(0, discardAsked);
-        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
         assertTrue(viewModel.getState().isNewPlan());
         onEdt(() -> {
             assertEquals("", field(view, "Plan name").getText());
