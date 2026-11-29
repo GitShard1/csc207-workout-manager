@@ -117,7 +117,7 @@ class WorkoutXExerciseSearchTest {
     void unreadableResponseMakesTheLibraryUnavailable() {
         ExerciseLibraryUnavailableException e = assertThrows(ExerciseLibraryUnavailableException.class,
                 () -> answering(200, "<html>Service down</html>").search(CHEST_BARBELL_PRESS));
-        assertInstanceOf(RuntimeException.class, e.getCause());
+        assertInstanceOf(IllegalArgumentException.class, e.getCause());
     }
 
     @Test

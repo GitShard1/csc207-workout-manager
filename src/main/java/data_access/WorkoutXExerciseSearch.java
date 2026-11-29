@@ -146,8 +146,7 @@ public class WorkoutXExerciseSearch implements ExerciseSearchDataAccessInterface
     private List<Exercise> parse(String body) throws ExerciseLibraryUnavailableException {
         try {
             return parser.parse(body);
-        } catch (RuntimeException e) {
-            // Gson and the parser signal a malformed response with several unchecked exception types.
+        } catch (IllegalArgumentException e) {
             throw new ExerciseLibraryUnavailableException("WorkoutX sent a response that couldn't be read", e);
         }
     }
