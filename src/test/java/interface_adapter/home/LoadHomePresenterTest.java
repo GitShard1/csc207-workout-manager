@@ -24,9 +24,9 @@ class LoadHomePresenterTest {
         HomeState state = viewModel.getState();
         assertEquals("8", state.summary().workoutsThisMonth());
         assertEquals("+2 from last month", state.summary().workoutsChange());
-        assertEquals("24,850 kg", state.summary().volumeThisMonth());
-        assertEquals("+2,000 kg from last month", state.summary().volumeChange());
-        assertEquals(List.of(new HomeState.RecentWorkoutRow("Nov 7", "Lower body A", "5", "4,280 kg")),
+        assertEquals("24850 kg", state.summary().volumeThisMonth());
+        assertEquals("+2000 kg from last month", state.summary().volumeChange());
+        assertEquals(List.of(new HomeState.RecentWorkoutRow("Nov 7", "Lower body A", "5", "4280 kg")),
                 state.summary().recentWorkouts());
 
         // Still the same person

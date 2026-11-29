@@ -1,5 +1,6 @@
 package interface_adapter.home;
 
+import interface_adapter.log_workout.WorkoutFormat;
 import use_case.load_home.LoadHomeOutputBoundary;
 import use_case.load_home.LoadHomeOutputData;
 
@@ -11,7 +12,7 @@ import java.util.function.Consumer;
 
 /**
  * The Presenter for the Load Home Use Case.
- * Turns the numbers into what the Dashboard shows ("24,850 kg", "+2 from last month", "Nov 7").
+ * Turns the numbers into what the Dashboard shows ("24850 kg", "+2 from last month", "Nov 7").
  */
 public class LoadHomePresenter implements LoadHomeOutputBoundary {
 
@@ -58,18 +59,18 @@ public class LoadHomePresenter implements LoadHomeOutputBoundary {
         publish.accept(() -> homeViewModel.setState(homeViewModel.getState().withError(errorMessage)));
     }
 
-    /** Whole kg with thousands commas, like "24,850 kg". */
+    // Totals in whole kg (adding up decimals can leave .0000001s), written the same way as the workout screens
     private static String kilograms(double kilograms) {
-        return String.format(Locale.ROOT, "%,d kg", Math.round(kilograms));
+        return WorkoutFormat.weight(Math.round(kilograms)) + " kg";
     }
 
-    /** "+2 from last month", "-1,500 kg from last month" or "Same as last month". */
+    /** "+2 from last month", "-1500 kg from last month" or "Same as last month". */
     private static String changeText(long change, String unit) {
         if (change == 0) {
             return "Same as last month";
         }
 
         String sign = change > 0 ? "+" : "-";
-        return sign + String.format(Locale.ROOT, "%,d", Math.abs(change)) + unit + " from last month";
+        return sign + WorkoutFormat.weight(Math.abs(change)) + unit + " from last month";
     }
 }
