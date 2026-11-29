@@ -3,7 +3,7 @@ package interface_adapter.search_exercises;
 import java.util.List;
 
 /**
- * What the Search Exercises View shows: the result rows, an error message, and which exercise is selected.
+ * What the Search Exercises View shows: the result rows, an error or notice, and which exercise is selected.
  * A state never changes once built; the presenter and the view replace it with a new one, so the view can
  * never see a half-updated state while the search finishes on another thread.
  */
@@ -11,6 +11,7 @@ public class SearchExercisesState {
 
     private final List<ExerciseRow> rows;
     private final String error;
+    private final String notice;
     private final String selectedExerciseId;
 
     /**
@@ -18,23 +19,25 @@ public class SearchExercisesState {
      *
      * @param rows               the results to list, in order; copied, so later changes to the list don't
      *                           reach this state. Empty means nothing to show
-     * @param error              a message to show the user, or {@code null} if there is none
+     * @param error              why the search failed, or {@code null} if it didn't
+     * @param notice             a message that isn't an error, such as no exercises matching, or {@code null}
      * @param selectedExerciseId the ID of the exercise shown in the details panel, or {@code null} if none
      * @throws NullPointerException if {@code rows} is {@code null} or contains {@code null}
      */
-    public SearchExercisesState(List<ExerciseRow> rows, String error, String selectedExerciseId) {
+    public SearchExercisesState(List<ExerciseRow> rows, String error, String notice, String selectedExerciseId) {
         this.rows = List.copyOf(rows);
         this.error = error;
+        this.notice = notice;
         this.selectedExerciseId = selectedExerciseId;
     }
 
     /**
-     * The state before any search: no rows, no error, nothing selected.
+     * The state before any search: no rows, no message, nothing selected.
      *
      * @return an empty state
      */
     public static SearchExercisesState empty() {
-        return new SearchExercisesState(List.of(), null, null);
+        return new SearchExercisesState(List.of(), null, null, null);
     }
 
     public List<ExerciseRow> getRows() {
@@ -45,6 +48,10 @@ public class SearchExercisesState {
         return error;
     }
 
+    public String getNotice() {
+        return notice;
+    }
+
     public String getSelectedExerciseId() {
         return selectedExerciseId;
     }
@@ -53,10 +60,10 @@ public class SearchExercisesState {
      * Returns a copy of this state with a different exercise selected; this state is left unchanged.
      *
      * @param exerciseId the ID of the exercise to select, or {@code null} to clear the selection
-     * @return a new state with the same rows and error
+     * @return a new state with the same rows and messages
      */
     public SearchExercisesState withSelectedExerciseId(String exerciseId) {
-        return new SearchExercisesState(rows, error, exerciseId);
+        return new SearchExercisesState(rows, error, notice, exerciseId);
     }
 
     /**

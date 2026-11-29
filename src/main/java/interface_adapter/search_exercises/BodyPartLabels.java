@@ -2,6 +2,8 @@ package interface_adapter.search_exercises;
 
 import entity.BodyPart;
 
+import java.util.Locale;
+
 /**
  * Converts between {@link BodyPart} values and the text the search screen shows, such as "Upper Legs".
  * Both directions live here so the presenter (enum to text) and the controller (text to enum) can never
@@ -24,7 +26,7 @@ final class BodyPartLabels {
             if (!label.isEmpty()) {
                 label.append(' ');
             }
-            label.append(word.charAt(0)).append(word.substring(1).toLowerCase());
+            label.append(word.charAt(0)).append(word.substring(1).toLowerCase(Locale.ROOT));
         }
         return label.toString();
     }

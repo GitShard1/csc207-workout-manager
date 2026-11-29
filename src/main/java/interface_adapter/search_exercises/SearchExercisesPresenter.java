@@ -13,6 +13,8 @@ import java.util.function.Consumer;
  */
 public class SearchExercisesPresenter implements SearchExercisesOutputBoundary {
 
+    static final String NO_MATCHES_MESSAGE = "No exercises match your search. Try changing it.";
+
     private final SearchExercisesViewModel viewModel;
 
     // Runs each state change; the app passes SwingUtilities::invokeLater, tests use the default.
@@ -40,8 +42,8 @@ public class SearchExercisesPresenter implements SearchExercisesOutputBoundary {
     }
 
     /**
-     * Shows the results, replacing any earlier rows, error and selection. No results gives an empty table with
-     * no error, since no match is not a failure.
+     * Shows the results, replacing any earlier rows, messages and selection. No results gives an empty table
+     * with a notice rather than an error, since no match is not a failure.
      *
      * @param outputData the exercises found
      */
@@ -55,8 +57,9 @@ public class SearchExercisesPresenter implements SearchExercisesOutputBoundary {
         for (SearchExercisesOutputData.ExerciseResult result : outputData.results()) {
             rows.add(toRow(result));
         }
+        String notice = rows.isEmpty() ? NO_MATCHES_MESSAGE : null;
         // The old selection may not be among the new results, so a new search starts with none.
-        viewModel.setState(new SearchExercisesState(rows, null, null));
+        viewModel.setState(new SearchExercisesState(rows, null, notice, null));
     }
 
     /**
@@ -70,7 +73,7 @@ public class SearchExercisesPresenter implements SearchExercisesOutputBoundary {
     }
 
     private void applyFail(String errorMessage) {
-        viewModel.setState(new SearchExercisesState(List.of(), errorMessage, null));
+        viewModel.setState(new SearchExercisesState(List.of(), errorMessage, null, null));
     }
 
     private static SearchExercisesState.ExerciseRow toRow(SearchExercisesOutputData.ExerciseResult result) {

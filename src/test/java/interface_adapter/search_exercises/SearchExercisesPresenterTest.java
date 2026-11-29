@@ -33,11 +33,22 @@ class SearchExercisesPresenterTest {
     }
 
     @Test
-    void emptySuccessGivesNoRowsAndNoErrorTest() {
+    void emptySuccessSaysNothingMatchedWithoutAnErrorTest() {
         presenter.prepareSuccessView(new SearchExercisesOutputData(List.of()));
 
         assertTrue(viewModel.getState().getRows().isEmpty());
         assertNull(viewModel.getState().getError());
+        assertEquals(SearchExercisesPresenter.NO_MATCHES_MESSAGE, viewModel.getState().getNotice());
+    }
+
+    @Test
+    void newResultsClearTheNoMatchesNoticeTest() {
+        presenter.prepareSuccessView(new SearchExercisesOutputData(List.of()));
+
+        presenter.prepareSuccessView(new SearchExercisesOutputData(List.of(
+                result("0025", "Barbell Bench Press", BodyPart.CHEST))));
+
+        assertNull(viewModel.getState().getNotice());
     }
 
     @Test
