@@ -20,7 +20,8 @@ import java.awt.GridLayout;
 import java.util.List;
 
 /**
- * The Workout History page (#9): past workouts on the left, newest first, and the picked one's sets on the right.
+ * The Workout History page (#9): past workouts on the left, newest first, the picked one's sets in the middle,
+ * and total workouts + best lift per exercise on the right.
  */
 public final class WorkoutHistoryView extends JPanel {
     private final DefaultListModel<String> workoutRows = new DefaultListModel<>();
@@ -29,6 +30,9 @@ public final class WorkoutHistoryView extends JPanel {
     private final JList<String> exerciseList = new JList<>(exerciseRows);
     private final JLabel status = new JLabel(" ");
     private final JLabel picked = new JLabel("Pick a workout to see its sets.");
+    private final DefaultListModel<String> bestLiftRows = new DefaultListModel<>();
+    private final JList<String> bestLiftList = new JList<>(bestLiftRows);
+    private final JLabel totalWorkouts = new JLabel(" ");
 
     // The workouts currently listed, in the same order as the list rows
     private List<WorkoutHistoryState.WorkoutItem> shownWorkouts = List.of();
@@ -55,15 +59,23 @@ public final class WorkoutHistoryView extends JPanel {
         workoutList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         exerciseList.setName("Sets");
         picked.setName("Picked workout");
+        bestLiftList.setName("Best lifts");
+        totalWorkouts.setName("Total workouts");
 
         final JPanel setsPanel = new JPanel(new BorderLayout(0, 4));
         setsPanel.add(picked, BorderLayout.NORTH);
         setsPanel.add(new JScrollPane(exerciseList), BorderLayout.CENTER);
 
-        final JPanel content = new JPanel(new GridLayout(1, 2, 12, 0));
+        // #9 step 6: total workouts + heaviest weight per exercise
+        final JPanel bestLiftsPanel = new JPanel(new BorderLayout(0, 4));
+        bestLiftsPanel.add(totalWorkouts, BorderLayout.NORTH);
+        bestLiftsPanel.add(new JScrollPane(bestLiftList), BorderLayout.CENTER);
+
+        final JPanel content = new JPanel(new GridLayout(1, 3, 12, 0));
         content.add(new JScrollPane(workoutList));
         content.add(setsPanel);
-        content.setPreferredSize(new Dimension(560, 260));
+        content.add(bestLiftsPanel);
+        content.setPreferredSize(new Dimension(760, 260));
         add(content, BorderLayout.CENTER);
 
         // Opening a workout just shows what's already loaded, no second trip to Supabase
@@ -94,6 +106,12 @@ public final class WorkoutHistoryView extends JPanel {
         workoutRows.clear();
         for (WorkoutHistoryState.WorkoutItem workout : shownWorkouts) {
             workoutRows.addElement(workout.getDate() + " - " + workout.getPlanName());
+        }
+
+        totalWorkouts.setText(state.getTotalWorkouts().isEmpty() ? " " : state.getTotalWorkouts() + ", best lifts:");
+        bestLiftRows.clear();
+        for (String bestLift : state.getBestLifts()) {
+            bestLiftRows.addElement(bestLift);
         }
 
         // #9 extension 2a: no history yet, so point them at where workouts start

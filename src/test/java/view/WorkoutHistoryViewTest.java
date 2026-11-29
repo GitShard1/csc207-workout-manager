@@ -83,6 +83,10 @@ class WorkoutHistoryViewTest {
             assertEquals("Nov 27, 2026 - Leg day", list("Workouts").getModel().getElementAt(0));
             assertEquals(0, list("Sets").getModel().getSize());
 
+            // #9 step 6: totals on the side, 100 kg beats 60 kg as the best squat
+            assertEquals("2 workouts, best lifts:", label(history, "Total workouts").getText());
+            assertEquals("Squat: 100 kg", list("Best lifts").getModel().getElementAt(0));
+
             list("Workouts").setSelectedIndex(1);
             assertEquals("Back day on Nov 20, 2026", label(history, "Picked workout").getText());
             assertEquals("Squat: 60 kg x 8", list("Sets").getModel().getElementAt(0));
@@ -105,6 +109,7 @@ class WorkoutHistoryViewTest {
         onEdt(() -> {
             viewManager.setState("Following");
             assertEquals(0, list("Workouts").getModel().getSize());
+            assertEquals(0, list("Best lifts").getModel().getSize());
         });
     }
 
