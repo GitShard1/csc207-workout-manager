@@ -9,20 +9,38 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 public class StartWorkoutPresenter implements StartWorkoutOutputBoundary {
     private static final DateTimeFormatter LAST_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 
     private final LogWorkoutViewModel viewModel;
     private final ViewManagerModel viewManagerModel;
+    private final Consumer<Runnable> publish;
 
     public StartWorkoutPresenter(LogWorkoutViewModel viewModel, ViewManagerModel viewManagerModel) {
+        this(viewModel, viewManagerModel, Runnable::run);
+    }
+
+    /** {@code publish} runs each update, so a page can hold it until it knows the result is still wanted. */
+    public StartWorkoutPresenter(LogWorkoutViewModel viewModel, ViewManagerModel viewManagerModel,
+                                 Consumer<Runnable> publish) {
         this.viewModel = viewModel;
         this.viewManagerModel = viewManagerModel;
+        this.publish = publish;
     }
 
     @Override
     public void prepareSuccessView(StartWorkoutOutputData outputData) {
+        publish.accept(() -> applySuccess(outputData));
+    }
+
+    @Override
+    public void prepareFailView(String errorMessage) {
+        publish.accept(() -> viewModel.showError(errorMessage));
+    }
+
+    private void applySuccess(StartWorkoutOutputData outputData) {
         final ArrayList<LogWorkoutState.ExerciseRow> exerciseRows = new ArrayList<>();
         for (StartWorkoutOutputData.ExerciseEntry entry : outputData.exercises()) {
             exerciseRows.add(new LogWorkoutState.ExerciseRow(entry.exerciseId(), entry.exerciseName(),
@@ -32,11 +50,6 @@ public class StartWorkoutPresenter implements StartWorkoutOutputBoundary {
         viewModel.setState(new LogWorkoutState(outputData.planId(), outputData.planName(), exerciseRows, null,
                 false));
         viewManagerModel.setState(LogWorkoutViewModel.VIEW_NAME);
-    }
-
-    @Override
-    public void prepareFailView(String errorMessage) {
-        viewModel.showError(errorMessage);
     }
 
     private String buildDetails(StartWorkoutOutputData.ExerciseEntry entry) {

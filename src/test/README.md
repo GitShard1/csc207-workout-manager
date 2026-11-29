@@ -15,9 +15,22 @@ Tests never call the real WorkoutX API: they use the fakes and saved responses l
 - **Behaviour:** stores the last success output or error message, so the test can check what the interactor reported.
 - **Use it to test:** what the Search Exercises interactor reports. It's private to that test; copy the idea for other use cases.
 
+### `data_access.InMemoryExerciseSearch` (in `src/main`)
+- **Stands in for:** the WorkoutX library, through both `ExerciseSearchDataAccessInterface` (search) and `ExerciseLookupDataAccessInterface` (`findById`). The app can use it when no API key is set.
+- **Behaviour:** 8 built-in exercises. Six copy real WorkoutX IDs and muscles (`0025`, `0047`, `0030`, `0024`, `0026`, `0083`, all Barbell); two are made up here, `bw-push-up` and `bw-crunch` (Body Weight). Search keeps the exercises that match every query part: name contains the text, same body part, same equipment (letter case ignored). `findById` returns `null` for an unknown ID. It never throws.
+- **Use it to test:** use cases or views that need realistic search results or an ID lookup without the network.
+- **Tested by:** `InMemoryExerciseSearchTest` (letter case, partial names, filters together, no match, lookup by ID).
+
+### Fake `Transport` (a lambda in `WorkoutXExerciseSearchTest`)
+- **Stands in for:** `WorkoutXExerciseSearch.Transport`, the one place that sends HTTP requests.
+- **Behaviour:** records every `HttpRequest` it receives and answers with a status code and body the test chooses (usually a saved response below), or throws `IOException` / `InterruptedException` to act like no network or a cancelled thread.
+- **Use it to test:** the URL and header `WorkoutXExerciseSearch` sends, how each HTTP status is handled, and that `findById` sends no request. No real request is ever sent.
+
 ## Saved API responses
 
 See [`resources/workoutx/README.md`](resources/workoutx/README.md): real WorkoutX responses for testing the JSON parsing and error handling.
+
+`WorkoutXExerciseParserTest` loads them from the classpath (`/workoutx/<file>`) and checks that the parser reads every field of a real response, turns "Upper Legs" into `BodyPart.UPPER_LEGS`, gives an empty list for no results, and rejects the 401 error body and unknown body parts. `WorkoutXExerciseSearchTest` feeds the same files through the fake `Transport`.
 
 ## Unfollow an Account
 

@@ -2,6 +2,7 @@ package view;
 
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.log_workout.StartWorkoutController;
 import interface_adapter.plan_editor.DeletePlanController;
 import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.PlanEditorState;
@@ -31,9 +32,9 @@ import java.util.function.Supplier;
 
 /**
  * The View for Workout Plans: lists the user's plans (List Plans).
- * New / Edit / Delete on a plan run Amgalan's plan use cases, this page just starts them. The Open and Delete
- * controllers should be wired with {@code PlansOpenPlanPresenter} and {@code PlansDeletePlanPresenter}, so their
- * failures show on this page.
+ * New / Edit / Delete / Start workout on a plan run Amgalan's plan and workout use cases, this page just starts
+ * them. The Open and Delete controllers should be wired with {@code PlansOpenPlanPresenter} and
+ * {@code PlansDeletePlanPresenter}, so their failures show on this page.
  */
 public final class PlansView extends JPanel {
     private final DefaultListModel<String> listModel = new DefaultListModel<>();
@@ -42,6 +43,7 @@ public final class PlansView extends JPanel {
     private final JButton newPlan = new JButton("New plan");
     private final JButton editPlan = new JButton("Edit plan");
     private final JButton deletePlan = new JButton("Delete");
+    private final JButton startWorkout = new JButton("Start workout");
     private final JButton refresh = new JButton("Refresh plans");
 
     // The plans currently listed, in the same order as the list rows (to get a row's plan id)
@@ -56,12 +58,14 @@ public final class PlansView extends JPanel {
     public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
                      OpenPlanController openPlanController, DeletePlanController deletePlanController,
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel) {
-        this(plansViewModel, listPlansController, openPlanController, deletePlanController, planEditorViewModel,
-                viewManagerModel, null, null, null, null);
+        this(plansViewModel, listPlansController, openPlanController, deletePlanController, null,
+                planEditorViewModel, viewManagerModel, null, null, null, null);
     }
 
+    /** A null {@code startWorkoutController} leaves out the Start workout button. */
     public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
                      OpenPlanController openPlanController, DeletePlanController deletePlanController,
+                     StartWorkoutController startWorkoutController,
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel,
                      PlanSharingController sharingController, PlanSharingViewModel sharingModel,
                      PageResponses responses, Supplier<UUID> currentUser) {
@@ -91,6 +95,9 @@ public final class PlansView extends JPanel {
         add(content, BorderLayout.CENTER);
 
         final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        if (startWorkoutController != null) {
+            actions.add(startWorkout);
+        }
         actions.add(newPlan);
         actions.add(editPlan);
         actions.add(deletePlan);
@@ -121,6 +128,14 @@ public final class PlansView extends JPanel {
                     "Delete plan", JOptionPane.OK_CANCEL_OPTION);
             if (answer == JOptionPane.OK_OPTION) {
                 run(() -> deletePlanController.execute(selected.getPlanId()));
+            }
+        });
+
+        // Start Workout loads the plan and last time's sets, then switches to the workout screen
+        startWorkout.addActionListener(event -> {
+            final PlansState.PlanItem selected = selectedPlan();
+            if (selected != null && startWorkoutController != null) {
+                run(() -> startWorkoutController.execute(selected.getPlanId()));
             }
         });
 
@@ -220,16 +235,18 @@ public final class PlansView extends JPanel {
         if (busy) {
             editPlan.setEnabled(false);
             deletePlan.setEnabled(false);
+            startWorkout.setEnabled(false);
         } else {
             updateButtons();
         }
     }
 
-    // Edit and Delete need a plan picked first
+    // Edit, Delete and Start workout need a plan picked first
     private void updateButtons() {
         final boolean planPicked = selectedPlan() != null && planList.isEnabled();
         editPlan.setEnabled(planPicked);
         deletePlan.setEnabled(planPicked);
+        startWorkout.setEnabled(planPicked);
         if (sharing != null) {
             final PlansState.PlanItem selected = selectedPlan();
             sharing.selectPlan(selected == null ? null : selected.getPlanId());

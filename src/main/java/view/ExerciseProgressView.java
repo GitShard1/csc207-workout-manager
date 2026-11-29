@@ -1,5 +1,6 @@
 package view;
 
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.exercise_progress.ExerciseProgressController;
 import interface_adapter.exercise_progress.ExerciseProgressState;
@@ -21,6 +22,7 @@ import java.util.List;
 public final class ExerciseProgressView extends JPanel {
     private final ExerciseProgressViewModel viewModel;
     private final ExerciseProgressController controller;
+    private final PageResponses responses;
     private final JComboBox<Series> exercise = new JComboBox<>();
     private final JButton refresh = new JButton("Refresh");
     private final JLabel status = new JLabel(" ");
@@ -28,10 +30,11 @@ public final class ExerciseProgressView extends JPanel {
     private boolean active;
 
     public ExerciseProgressView(ExerciseProgressViewModel viewModel, ExerciseProgressController controller,
-                                ViewManagerModel navigation) {
+                                ViewManagerModel navigation, PageResponses responses) {
         super(new BorderLayout(0, 8));
         this.viewModel = viewModel;
         this.controller = controller;
+        this.responses = responses;
         setBorder(new EmptyBorder(16, 20, 16, 20));
 
         final JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
@@ -75,10 +78,20 @@ public final class ExerciseProgressView extends JPanel {
     }
 
     private void load() {
+        final long generation = responses.generation();
         final long requestId = viewModel.beginLoad();
-        SwingThreads.inBackground(() -> controller.load(requestId),
-                () -> viewModel.showFailure(requestId, "Something went wrong. Try again."),
-                () -> { });
+        SwingThreads.inBackground(() -> {
+            final Runnable publication = responses.capture(generation, () -> controller.load(requestId));
+            SwingThreads.onEdt(() -> {
+                if (responses.generation() == generation) {
+                    publication.run();
+                }
+            });
+        }, () -> {
+            if (responses.generation() == generation) {
+                viewModel.showFailure(requestId, "Something went wrong. Try again.");
+            }
+        }, () -> { });
     }
 
     private void render(ExerciseProgressState state) {

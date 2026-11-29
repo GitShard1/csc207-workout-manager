@@ -5,6 +5,7 @@ import entity.Exercise;
 import entity.ExerciseSet;
 import entity.User;
 import entity.Workout;
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.exercise_progress.ExerciseProgressController;
 import interface_adapter.exercise_progress.ExerciseProgressPresenter;
@@ -56,11 +57,12 @@ class ExerciseProgressViewTest {
     @BeforeEach
     void assembleTheSignedInCards() throws Exception {
         final ExerciseProgressViewModel model = new ExerciseProgressViewModel();
+        final PageResponses responses = new PageResponses(session::generation, session::runForGeneration);
         final ViewExerciseProgressInteractor interactor = new ViewExerciseProgressInteractor(session, ownerId -> {
             assertFalse(SwingUtilities.isEventDispatchThread(), "Loading saved workouts must not block the EDT");
             historyReads.add(ownerId);
             return history.getWorkouts(ownerId);
-        }, new ExerciseProgressPresenter(model));
+        }, new ExerciseProgressPresenter(model, responses::publish));
         final ExerciseProgressController controller = new ExerciseProgressController(input -> {
             try {
                 interactor.execute(input);
@@ -73,7 +75,7 @@ class ExerciseProgressViewTest {
             cards = new ViewManager(navigation);
             cards.addView(LOGIN, new JPanel());
             cards.addSignedInView(HOME, "Dashboard", new JPanel());
-            view = new ExerciseProgressView(model, controller, navigation);
+            view = new ExerciseProgressView(model, controller, navigation, responses);
             cards.addSignedInView(model.getViewName(), ExerciseProgressViewModel.TITLE, view);
             signIn(USER);
         });
