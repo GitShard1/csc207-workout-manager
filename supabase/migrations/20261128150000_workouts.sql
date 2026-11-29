@@ -14,9 +14,13 @@ create table public.workouts (
     constraint workouts_plan_name_length check (char_length(plan_name) between 1 and 50),
     constraint workouts_has_exercises check (
         case when jsonb_typeof(exercises) = 'array' then jsonb_array_length(exercises) >= 1 else false end),
-    -- The app can't load a workout whose exercises lack these fields.
+    -- Saved workouts can't be edited or deleted, and one unreadable row stops the owner's whole history from
+    -- loading, so these checks match everything the app needs to read a row back.
     constraint workouts_exercises_complete check (not jsonb_path_exists(exercises,
-        '$[*] ? (!(exists(@.exercise_id) && exists(@.name) && exists(@.body_part) && exists(@.sets)))'))
+        '$[*] ? (!(@.exercise_id.type() == "string" && @.name.type() == "string"
+            && @.body_part.type() == "string" && @.sets.type() == "array"))')),
+    constraint workouts_sets_complete check (not jsonb_path_exists(exercises,
+        '$[*].sets[*] ? (!(@.weight.type() == "number" && @.reps.type() == "number" && @.reps.floor() == @.reps))'))
 );
 
 -- History is read newest first: by day, then by when it was saved (for two workouts on the same day).

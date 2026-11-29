@@ -55,6 +55,33 @@ begin
     end;
 
     begin
+        insert into public.workouts (id, plan_id, plan_name, performed_on, exercises)
+        values (gen_random_uuid(), gen_random_uuid(), 'Sets Not A List', '2026-11-28',
+            '[{"exercise_id":"0025","name":"Barbell Bench Press","body_part":"CHEST","sets":{"weight":60,"reps":8}}]');
+        raise exception 'Sets that are not an array should fail with a check violation';
+    exception when check_violation then
+        null;
+    end;
+
+    begin
+        insert into public.workouts (id, plan_id, plan_name, performed_on, exercises)
+        values (gen_random_uuid(), gen_random_uuid(), 'No Reps', '2026-11-28',
+            '[{"exercise_id":"0025","name":"Barbell Bench Press","body_part":"CHEST","sets":[{"weight":60}]}]');
+        raise exception 'A set missing its reps should fail with a check violation';
+    exception when check_violation then
+        null;
+    end;
+
+    begin
+        insert into public.workouts (id, plan_id, plan_name, performed_on, exercises)
+        values (gen_random_uuid(), gen_random_uuid(), 'Half A Rep', '2026-11-28',
+            '[{"exercise_id":"0025","name":"Barbell Bench Press","body_part":"CHEST","sets":[{"weight":60,"reps":8.5}]}]');
+        raise exception 'A set with fractional reps should fail with a check violation';
+    exception when check_violation then
+        null;
+    end;
+
+    begin
         update public.workouts set plan_name = 'Changed' where id = workout_uuid;
         raise exception 'Saved workouts are history and should not be editable';
     exception when insufficient_privilege then
