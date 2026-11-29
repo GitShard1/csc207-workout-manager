@@ -25,7 +25,8 @@ class ViewWorkoutHistoryPresenterTest {
                 new ViewWorkoutHistoryOutputData.PastWorkout(workoutId, LocalDate.of(2026, 11, 27), "Leg day", List.of(
                         new ViewWorkoutHistoryOutputData.DoneExercise("Squat",
                                 List.of(new SetEntry(100, 5), new SetEntry(62.5, 8))),
-                        new ViewWorkoutHistoryOutputData.DoneExercise("Lunge", List.of(new SetEntry(20, 10))))))));
+                        new ViewWorkoutHistoryOutputData.DoneExercise("Lunge", List.of(new SetEntry(20, 10)))))),
+                List.of()));
 
         WorkoutHistoryState state = viewModel.getState();
         assertTrue(state.isLoaded());
@@ -41,7 +42,7 @@ class ViewWorkoutHistoryPresenterTest {
 
     @Test
     void noWorkoutsIsLoadedButEmptyTest() {
-        presenter.prepareSuccessView(new ViewWorkoutHistoryOutputData(List.of()));
+        presenter.prepareSuccessView(new ViewWorkoutHistoryOutputData(List.of(), List.of()));
 
         assertTrue(viewModel.getState().isLoaded());
         assertTrue(viewModel.getState().getWorkouts().isEmpty());
@@ -51,7 +52,7 @@ class ViewWorkoutHistoryPresenterTest {
     void failKeepsTheListAndShowsTheErrorTest() {
         presenter.prepareSuccessView(new ViewWorkoutHistoryOutputData(List.of(
                 new ViewWorkoutHistoryOutputData.PastWorkout(UUID.randomUUID(), LocalDate.of(2026, 11, 27),
-                        "Leg day", List.of()))));
+                        "Leg day", List.of())), List.of()));
 
         presenter.prepareFailView("Couldn't reach your workouts right now. Please try again.");
 

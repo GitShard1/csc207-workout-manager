@@ -71,10 +71,45 @@ class ViewWorkoutHistoryInteractorTest {
     }
 
     @Test
+    void bestLiftIsTheHeaviestSetAcrossEveryWorkoutTest() {
+        userDataAccessObject.workouts = List.of(
+                workout(LocalDate.of(2026, 11, 27), "Leg day", List.of(
+                        new LoggedExercise(SQUAT, List.of(new ExerciseSet(90, 5))))),
+                workout(LocalDate.of(2026, 11, 20), "Full body", List.of(
+                        new LoggedExercise(SQUAT, List.of(new ExerciseSet(100, 3), new ExerciseSet(60, 10))),
+                        new LoggedExercise(PULL_UP, List.of(new ExerciseSet(0, 8))))));
+
+        run();
+
+        assertEquals(2, presenter.output.getTotalWorkouts());
+
+        // Sorted by name, and the older 100 kg beats the newer 90 kg
+        List<ViewWorkoutHistoryOutputData.BestLift> best = presenter.output.getBestLifts();
+        assertEquals(2, best.size());
+        assertEquals("Pull-up", best.get(0).getName());
+        assertEquals(0, best.get(0).getWeight());
+        assertEquals("Squat", best.get(1).getName());
+        assertEquals(100, best.get(1).getWeight());
+    }
+
+    @Test
+    void exerciseWithNoSetsHasNoBestLiftTest() {
+        userDataAccessObject.workouts = List.of(workout(LocalDate.of(2026, 11, 27), "Leg day",
+                List.of(new LoggedExercise(SQUAT, List.of()))));
+
+        run();
+
+        assertEquals(1, presenter.output.getTotalWorkouts());
+        assertTrue(presenter.output.getBestLifts().isEmpty());
+    }
+
+    @Test
     void noWorkoutsIsStillASuccessTest() {
         run();
 
         assertTrue(presenter.output.getWorkouts().isEmpty());
+        assertEquals(0, presenter.output.getTotalWorkouts());
+        assertTrue(presenter.output.getBestLifts().isEmpty());
         assertNull(presenter.error);
     }
 
