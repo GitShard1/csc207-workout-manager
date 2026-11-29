@@ -62,6 +62,11 @@ class WorkoutXExerciseParserTest {
     }
 
     @Test
+    void textThatIsNotJsonIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> parser.parse("<html>Service down</html>"));
+    }
+
+    @Test
     void unknownBodyPartIsRejected() {
         String json = "{\"data\": [{\"id\": \"1\", \"name\": \"Wag\", \"bodyPart\": \"Tail\"}]}";
 

@@ -4,13 +4,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import entity.BodyPart;
 import entity.Exercise;
+
+import static data_access.JsonFields.objects;
+import static data_access.JsonFields.optionalString;
+import static data_access.JsonFields.requiredArray;
+import static data_access.JsonFields.requiredString;
+import static data_access.JsonFields.stringList;
 
 /**
  * Turns a WorkoutX exercise-list response into {@link Exercise} objects. It only reads JSON text:
@@ -26,67 +32,40 @@ final class WorkoutXExerciseParser {
      *
      * @param json the response body, shaped like {@code {"total": 9, "count": 9, "data": [ ... ]}}
      * @return the exercises, in the order WorkoutX sent them; empty if {@code data} is empty
-     * @throws IllegalArgumentException if the text is not that shape, an exercise lacks its ID, name or body part,
-     *                                  or a body part is one {@link BodyPart} doesn't know
+     * @throws IllegalArgumentException if the text is not JSON of that shape, an exercise lacks its ID, name or
+     *                                  body part, or a body part is one {@link BodyPart} doesn't know
      */
     List<Exercise> parse(String json) {
-        JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-        JsonArray data = root.getAsJsonArray("data");
-        if (data == null) {
-            throw new IllegalArgumentException("WorkoutX response has no \"data\" array");
-        }
-
         List<Exercise> exercises = new ArrayList<>();
-        for (JsonElement element : data) {
-            exercises.add(toExercise(element.getAsJsonObject()));
+        for (JsonObject item : objects(requiredArray(root(json), "data"), "exercise")) {
+            exercises.add(toExercise(item));
         }
         return exercises;
     }
 
-    private Exercise toExercise(JsonObject item) {
-        String exerciseID = requiredString(item, "id");
-        String exerciseName = requiredString(item, "name");
-        BodyPart bodyPart = toBodyPart(requiredString(item, "bodyPart"));
-        String description = optionalString(item, "description");
-        String target = optionalString(item, "target");
-        String equipment = optionalString(item, "equipment");
-        String mechanic = optionalString(item, "mechanic");
-        List<String> secondaryMuscles = toStringList(item.getAsJsonArray("secondaryMuscles"));
-        List<String> instructions = toStringList(item.getAsJsonArray("instructions"));
-
-        return new Exercise(exerciseID, exerciseName, description, bodyPart, target,
-                secondaryMuscles, equipment, mechanic, instructions);
+    private static JsonObject root(String json) {
+        final JsonElement root;
+        try {
+            root = JsonParser.parseString(json);
+        } catch (JsonParseException e) {
+            throw new IllegalArgumentException("WorkoutX response is not JSON", e);
+        }
+        if (!root.isJsonObject()) {
+            throw new IllegalArgumentException("WorkoutX response is not a JSON object");
+        }
+        return root.getAsJsonObject();
     }
 
-    private static String requiredString(JsonObject item, String field) {
-        String value = optionalString(item, field);
-        if (value == null) {
-            throw new IllegalArgumentException("WorkoutX exercise is missing \"" + field + "\"");
-        }
-        return value;
-    }
-
-    private static String optionalString(JsonObject item, String field) {
-        JsonElement value = item.get(field);
-        if (value == null || value.isJsonNull()) {
-            return null;
-        }
-        return value.getAsString();
+    private static Exercise toExercise(JsonObject item) {
+        return new Exercise(requiredString(item, "id"), requiredString(item, "name"),
+                optionalString(item, "description"), toBodyPart(requiredString(item, "bodyPart")),
+                optionalString(item, "target"), stringList(item, "secondaryMuscles"),
+                optionalString(item, "equipment"), optionalString(item, "mechanic"),
+                stringList(item, "instructions"));
     }
 
     /** "Chest" becomes CHEST and "Upper Legs" becomes UPPER_LEGS; an unknown name throws IllegalArgumentException. */
     private static BodyPart toBodyPart(String bodyPart) {
         return BodyPart.valueOf(bodyPart.toUpperCase(Locale.ROOT).replace(' ', '_'));
-    }
-
-    private static List<String> toStringList(JsonArray array) {
-        List<String> strings = new ArrayList<>();
-        if (array == null) {
-            return strings;
-        }
-        for (JsonElement element : array) {
-            strings.add(element.getAsString());
-        }
-        return strings;
     }
 }

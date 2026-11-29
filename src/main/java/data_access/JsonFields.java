@@ -11,10 +11,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Reads typed fields out of a stored JSON row, and says exactly which field is wrong when one is.
- * Shared by the JSON converters (ExerciseJson, WorkoutJson). Copied from PlanJson's readers,
- * so PlanJson can move onto this later too.
- * Strict on purpose, unlike SupabaseJson, which reads API replies leniently (anything bad reads as null).
+ * Reads typed fields out of JSON, and says exactly which field is wrong when one is.
+ * Shared by the stored-row converters (ExerciseJson, WorkoutJson) and WorkoutXExerciseParser. Copied from
+ * PlanJson's readers, so PlanJson can move onto this later too.
+ * Strict on purpose, unlike SupabaseJson, which reads Supabase replies leniently (anything bad reads as null).
  */
 final class JsonFields {
     private JsonFields() { }
