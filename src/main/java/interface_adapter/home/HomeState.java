@@ -1,7 +1,47 @@
 package interface_adapter.home;
 
-public record HomeState(String signedInAs, String handle) {
+import java.util.List;
+
+/**
+ * The State information for the Home View (shown as the Dashboard).
+ * Who's signed in, plus the workout summary once Load Home has run (or the error if it couldn't).
+ */
+public record HomeState(String signedInAs, String handle, Summary summary, String error) {
+
+    // Just signed in, summary not loaded yet
+    public HomeState(String signedInAs, String handle) {
+        this(signedInAs, handle, Summary.empty(), null);
+    }
+
     public static HomeState empty() {
         return new HomeState("", "");
+    }
+
+    /** Same person, new summary (clears any old error). */
+    public HomeState withSummary(Summary newSummary) {
+        return new HomeState(signedInAs, handle, newSummary, null);
+    }
+
+    /** Same person and summary, plus an error to show. */
+    public HomeState withError(String newError) {
+        return new HomeState(signedInAs, handle, summary, newError);
+    }
+
+    /** The Dashboard's workout numbers, already worded for the screen ("8", "+2 from last month"). */
+    public record Summary(String workoutsThisMonth, String workoutsChange, String volumeThisMonth,
+                          String volumeChange, List<RecentWorkoutRow> recentWorkouts) {
+
+        public Summary {
+            recentWorkouts = List.copyOf(recentWorkouts);
+        }
+
+        /** Nothing loaded yet. */
+        public static Summary empty() {
+            return new Summary("", "", "", "", List.of());
+        }
+    }
+
+    /** One row of the recent workouts table. */
+    public record RecentWorkoutRow(String date, String workout, String exercises, String volume) {
     }
 }
