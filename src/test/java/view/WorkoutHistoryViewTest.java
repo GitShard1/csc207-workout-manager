@@ -23,8 +23,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
 import static view.SwingTestSupport.find;
 import static view.SwingTestSupport.label;
@@ -122,12 +126,40 @@ class WorkoutHistoryViewTest {
         await(() -> label(history, "History status").getText().startsWith("Couldn't reach"));
     }
 
+    @Test
+    void listIsLockedWhileLoadingAndClickableOnceLoaded() throws Exception {
+        workoutStore.workouts = List.of(workout(LocalDate.of(2026, 11, 27), "Leg day", 100, 5));
+        final CountDownLatch releaseLoad = new CountDownLatch(1);
+        workoutStore.releaseLoad = releaseLoad;
+
+        try {
+            onEdt(() -> viewManager.setState(WorkoutHistoryViewModel.VIEW_NAME));
+            assertTrue(workoutStore.loadStarted.await(5, TimeUnit.SECONDS), "The load should have started");
+            onEdt(() -> assertFalse(list("Workouts").isEnabled()));
+        } finally {
+            releaseLoad.countDown();
+        }
+
+        await(() -> list("Workouts").isEnabled() && list("Workouts").getModel().getSize() == 1);
+    }
+
     private static class FakeWorkoutStore implements ViewWorkoutHistoryUserDataAccessInterface {
+        final CountDownLatch loadStarted = new CountDownLatch(1);
         volatile List<Workout> workouts = List.of();
         volatile boolean unreachable;
+        volatile CountDownLatch releaseLoad;
 
         @Override
         public List<Workout> getWorkouts(UUID ownerId) throws WorkoutStorageUnavailableException {
+            loadStarted.countDown();
+            if (releaseLoad != null) {
+                try {
+                    releaseLoad.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
             if (unreachable) {
                 throw new WorkoutStorageUnavailableException("offline", null);
             }

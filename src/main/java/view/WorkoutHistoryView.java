@@ -82,7 +82,8 @@ public final class WorkoutHistoryView extends JPanel {
         workoutList.addListSelectionListener(event -> showPickedWorkout());
 
         // Load every time the page opens, and clear it when left so the next account never sees it
-        calls = new PageCalls(WorkoutHistoryViewModel.VIEW_NAME, viewManagerModel, workoutList::setEnabled,
+        calls = new PageCalls(WorkoutHistoryViewModel.VIEW_NAME, viewManagerModel,
+                busy -> workoutList.setEnabled(!busy),
                 this::loadHistory,
                 () -> viewModel.setState(WorkoutHistoryState.empty()),
                 () -> viewModel.setState(WorkoutHistoryState.empty()));
