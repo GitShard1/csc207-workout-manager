@@ -234,7 +234,19 @@ A new personal record is a heavier weight than the user has lifted for that exer
 
 ### Review Workout History and Personal Records
 
-The user views their past workouts, newest first, and opens one to see its sets. Their profile shows total workouts and their heaviest lift for each exercise.
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Workout History.
+
+**Success outcome:** The user sees their past workouts, newest first, and the sets of the one they pick. Nothing in the system changes.
+
+1. The system loads the user's saved workouts.
+2. The system lists each workout's date and plan name, newest first.
+3. The user picks a workout. The system shows each exercise in it with the weight and reps of every completed set.
+
+**Extensions:**
+- At step 1, if the user has no workouts, the list is empty and the system suggests starting one from Workout Plans.
+- At step 1, if workouts can't be reached, the system says so and the user can open the page again to retry.
+
+Personal records (the heaviest lift for each exercise) are the other part of this use case and aren't built yet.
 
 ### Follow an Account
 
@@ -433,6 +445,7 @@ In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variabl
 2. Open **Workout Plans**, choose **New plan**, name it, and choose **Add exercise...**. Search, select an exercise and choose **Add to plan**. It joins the plan at 3 sets of 10 reps, which you can change in the table. Choose **Done**, then **Save plan**.
 3. Select the plan and choose **Start workout**. Enter the weight and reps for a few sets and tick them done, then choose **Finish & save** to see the summary.
 4. Start the same plan again. Each set now shows what you did last time.
+5. Open **Workout History** and select the workout to see the sets you logged.
 
 ### Following demo
 
