@@ -18,6 +18,11 @@ import interface_adapter.following.FollowingViewModel;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.home.LoadHomeController;
 import interface_adapter.home.LoadHomePresenter;
+import interface_adapter.log_workout.FinishWorkoutController;
+import interface_adapter.log_workout.FinishWorkoutPresenter;
+import interface_adapter.log_workout.LogWorkoutViewModel;
+import interface_adapter.log_workout.StartWorkoutController;
+import interface_adapter.log_workout.StartWorkoutPresenter;
 import interface_adapter.login.LogInController;
 import interface_adapter.login.LogInPresenter;
 import interface_adapter.login.LogInViewModel;
@@ -45,10 +50,12 @@ import interface_adapter.register.RegisterViewModel;
 import interface_adapter.settings.ChangePasswordController;
 import interface_adapter.settings.ChangePasswordPresenter;
 import interface_adapter.settings.SettingsViewModel;
+import interface_adapter.workout_summary.WorkoutSummaryViewModel;
 import use_case.change_password.ChangePasswordInteractor;
 import use_case.create_plan.CreatePlanInteractor;
 import use_case.delete_plan.DeletePlanInteractor;
 import use_case.edit_plan.EditPlanInteractor;
+import use_case.finish_workout.FinishWorkoutInteractor;
 import use_case.following.FollowingInteractor;
 import use_case.list_plans.ListPlansInteractor;
 import use_case.load_home.LoadHomeInteractor;
@@ -58,16 +65,19 @@ import use_case.open_plan.OpenPlanInteractor;
 import use_case.plan_common.ExerciseLookupDataAccessInterface;
 import use_case.plan_sharing.PlanSharingInteractor;
 import use_case.register.RegisterInteractor;
+import use_case.start_workout.StartWorkoutInteractor;
 import use_case.unfollow_account.UnfollowAccountInteractor;
 import view.FollowingView;
 import view.HomeView;
 import view.LogInView;
+import view.LogWorkoutView;
 import view.PlaceholderView;
 import view.PlanEditorView;
 import view.PlansView;
 import view.RegisterView;
 import view.SettingsView;
 import view.ViewManager;
+import view.WorkoutSummaryView;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -104,6 +114,7 @@ public final class WorkoutManagerApp {
         final InMemorySessionStore session = new InMemorySessionStore();
         final SupabaseAuthDataAccessObject auth = new SupabaseAuthDataAccessObject(client);
         final SupabaseProfileDao profiles = new SupabaseProfileDao(client);
+        final SupabaseWorkoutDao workouts = new SupabaseWorkoutDao(client, session);
 
         // Shared by every signed-in page, so a late answer from a signed-out account is never shown
         final PageResponses responses = new PageResponses(session::generation, session::runForGeneration);
@@ -134,8 +145,7 @@ public final class WorkoutManagerApp {
                 new ChangePasswordPresenter(settingsViewModel)));
 
         // Dashboard (Load Home, #42)
-        final LoadHomeController loadHome = new LoadHomeController(new LoadHomeInteractor(
-                new SupabaseWorkoutDao(client, session), session,
+        final LoadHomeController loadHome = new LoadHomeController(new LoadHomeInteractor(workouts, session,
                 new LoadHomePresenter(homeViewModel, responses::publish), Clock.systemDefaultZone()));
 
         final ViewManager views = new ViewManager(viewManagerModel);
@@ -146,7 +156,7 @@ public final class WorkoutManagerApp {
         // Sidebar buttons show in this order, each labelled with its screen's TITLE
         views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE,
                 new HomeView(homeViewModel, logOut, loadHome, viewManagerModel, responses));
-        addPlanViews(client, session, responses, viewManagerModel, views);
+        addPlanViews(client, session, responses, viewManagerModel, views, workouts);
         views.addSignedInView("Progress History", "Progress History", new PlaceholderView("Progress History"));
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
@@ -164,7 +174,7 @@ public final class WorkoutManagerApp {
     }
 
     private static void addPlanViews(SupabaseClient client, InMemorySessionStore session, PageResponses responses,
-                                     ViewManagerModel navigation, ViewManager views) {
+                                     ViewManagerModel navigation, ViewManager views, SupabaseWorkoutDao workouts) {
         final SupabasePlanDao plans = new SupabasePlanDao(client, session);
         final PlansViewModel plansModel = new PlansViewModel();
         final PlanEditorViewModel editorModel = new PlanEditorViewModel();
@@ -186,10 +196,23 @@ public final class WorkoutManagerApp {
         final PlanSharingController share = new PlanSharingController(
                 new PlanSharingInteractor(new SupabasePlanSharingDao(client, session),
                         new PlanSharingPresenter(sharingModel, responses)));
+        final LogWorkoutViewModel workoutModel = new LogWorkoutViewModel();
+        final WorkoutSummaryViewModel summaryModel = new WorkoutSummaryViewModel();
+        final StartWorkoutController startWorkout = new StartWorkoutController(new StartWorkoutInteractor(
+                plans::getById, workouts, session,
+                new StartWorkoutPresenter(workoutModel, navigation, responses::publish)));
+        final FinishWorkoutController finishWorkout = new FinishWorkoutController(new FinishWorkoutInteractor(
+                plans::getById, workouts, session, Clock.systemDefaultZone(),
+                new FinishWorkoutPresenter(workoutModel, summaryModel, navigation)));
+
         views.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE,
-                new PlansView(plansModel, list, open, delete, editorModel, navigation,
+                new PlansView(plansModel, list, open, delete, startWorkout, editorModel, navigation,
                         share, sharingModel, responses, currentUser));
         views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
                 new PlanEditorView(editorModel, create, edit, navigation, responses));
+        views.addSignedInDetailView(LogWorkoutViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
+                new LogWorkoutView(workoutModel, finishWorkout, navigation));
+        views.addSignedInDetailView(WorkoutSummaryViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
+                new WorkoutSummaryView(summaryModel, navigation));
     }
 }
