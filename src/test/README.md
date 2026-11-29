@@ -19,6 +19,8 @@ Tests never call the real WorkoutX API: they use the fakes and saved responses l
 
 See [`resources/workoutx/README.md`](resources/workoutx/README.md): real WorkoutX responses for testing the JSON parsing and error handling.
 
+`WorkoutXExerciseParserTest` loads them from the classpath (`/workoutx/<file>`) and checks that the parser reads every field of a real response, turns "Upper Legs" into `BodyPart.UPPER_LEGS`, gives an empty list for no results, and rejects the 401 error body and unknown body parts.
+
 ## Unfollow an Account
 
 - `UnfollowAccountInteractorTest` uses an in-memory bookmark set and a recording presenter. It checks ownership, the selected account ID, repeated deletion, and failures before and during a delete.
