@@ -4,5 +4,5 @@ package use_case.view_exercise_progress;
 public interface ViewExerciseProgressOutputBoundary {
     void prepareSuccessView(ViewExerciseProgressOutputData outputData);
 
-    void prepareFailView(long requestId, String message);
+    void prepareFailView(String message);
 }

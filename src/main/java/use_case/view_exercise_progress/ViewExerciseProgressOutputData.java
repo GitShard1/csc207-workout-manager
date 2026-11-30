@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** A snapshot of the owner's progress, with the series ordered by exercise name and ID. */
-public record ViewExerciseProgressOutputData(long requestId, List<ExerciseSeries> series) {
+public record ViewExerciseProgressOutputData(List<ExerciseSeries> series) {
     public ViewExerciseProgressOutputData {
         series = List.copyOf(series);
     }

@@ -34,10 +34,10 @@ public final class ViewExerciseProgressInteractor implements ViewExerciseProgres
     }
 
     @Override
-    public void execute(ViewExerciseProgressInputData inputData) {
+    public void execute() {
         final Optional<User> currentUser = session.currentUser();
         if (currentUser.isEmpty()) {
-            presenter.prepareFailView(inputData.requestId(), "Sign in to view your exercise progress.");
+            presenter.prepareFailView("Sign in to view your exercise progress.");
             return;
         }
 
@@ -46,12 +46,11 @@ public final class ViewExerciseProgressInteractor implements ViewExerciseProgres
         try {
             workouts = history.getWorkouts(ownerId);
         } catch (WorkoutStorageUnavailableException failure) {
-            presenter.prepareFailView(inputData.requestId(), "Couldn't load your exercise progress. Try again.");
+            presenter.prepareFailView("Couldn't load your exercise progress. Try again.");
             return;
         }
 
-        presenter.prepareSuccessView(new ViewExerciseProgressOutputData(inputData.requestId(),
-                dailySeries(ownerId, workouts)));
+        presenter.prepareSuccessView(new ViewExerciseProgressOutputData(dailySeries(ownerId, workouts)));
     }
 
     private static List<ExerciseSeries> dailySeries(UUID ownerId, List<Workout> workouts) {

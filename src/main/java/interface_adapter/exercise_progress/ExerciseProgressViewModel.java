@@ -6,43 +6,32 @@ import interface_adapter.exercise_progress.ExerciseProgressState.Status;
 
 import java.util.List;
 
-/** Tracks the one request allowed to publish data to the Progress History card. */
+/** Holds the display state of the Progress History card. */
 public final class ExerciseProgressViewModel extends ViewModel<ExerciseProgressState> {
     public static final String VIEW_NAME = "Progress History";
     public static final String TITLE = "Progress History";
-    private long lastRequestId;
+    private static final ExerciseProgressState EMPTY = new ExerciseProgressState(Status.IDLE, List.of(), "");
 
     public ExerciseProgressViewModel() {
-        super(VIEW_NAME, new ExerciseProgressState(0, Status.IDLE, List.of(), ""));
+        super(VIEW_NAME, EMPTY);
     }
 
     /** Clears any previously displayed series before starting a new load. */
-    public synchronized long beginLoad() {
-        final long requestId = ++lastRequestId;
-        setState(new ExerciseProgressState(requestId, Status.LOADING, List.of(), "Loading exercise progress..."));
-        return requestId;
+    public void beginLoad() {
+        setState(new ExerciseProgressState(Status.LOADING, List.of(), "Loading exercise progress..."));
     }
 
-    /** Invalidates an in-flight load when the user leaves, including when they sign out. */
-    public synchronized void clear() {
-        setState(new ExerciseProgressState(lastRequestId, Status.IDLE, List.of(), ""));
+    /** Clears the card when the user leaves. */
+    public void clear() {
+        setState(EMPTY);
     }
 
-    synchronized void showSeries(long requestId, List<Series> series) {
-        if (isLoading(requestId)) {
-            setState(new ExerciseProgressState(requestId, Status.LOADED, series, ""));
-        }
+    void showSeries(List<Series> series) {
+        setState(new ExerciseProgressState(Status.LOADED, series, ""));
     }
 
-    /** Reports a failed active load, including failures from the background worker. */
-    public synchronized void showFailure(long requestId, String message) {
-        if (isLoading(requestId)) {
-            setState(new ExerciseProgressState(requestId, Status.FAILED, List.of(), message));
-        }
-    }
-
-    // The worker publishes through the presenter while the EDT starts or invalidates requests.
-    private boolean isLoading(long requestId) {
-        return getState().requestId() == requestId && getState().status() == Status.LOADING;
+    /** Reports a failed load, including failures from the background worker. */
+    public void showFailure(String message) {
+        setState(new ExerciseProgressState(Status.FAILED, List.of(), message));
     }
 }

@@ -37,13 +37,13 @@ public final class ExerciseProgressPresenter implements ViewExerciseProgressOutp
             final List<Point> points = exercise.points().stream()
                     .map(point -> new Point(point.date(), point.kilograms()))
                     .toList();
-            return new Series(label, points);
+            return new Series(exercise.exerciseId(), label, points);
         }).toList();
-        publish.accept(() -> viewModel.showSeries(outputData.requestId(), series));
+        publish.accept(() -> viewModel.showSeries(series));
     }
 
     @Override
-    public void prepareFailView(long requestId, String message) {
-        publish.accept(() -> viewModel.showFailure(requestId, message));
+    public void prepareFailView(String message) {
+        publish.accept(() -> viewModel.showFailure(message));
     }
 }

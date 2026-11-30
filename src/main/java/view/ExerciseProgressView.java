@@ -23,11 +23,12 @@ public final class ExerciseProgressView extends JPanel {
     private final ExerciseProgressViewModel viewModel;
     private final ExerciseProgressController controller;
     private final PageResponses responses;
+    private final PageCalls calls;
     private final JComboBox<Series> exercise = new JComboBox<>();
     private final JButton refresh = new JButton("Refresh");
     private final JLabel status = new JLabel(" ");
     private final ExerciseProgressChart chart = new ExerciseProgressChart();
-    private boolean active;
+    private String selectedExerciseId;
 
     public ExerciseProgressView(ExerciseProgressViewModel viewModel, ExerciseProgressController controller,
                                 ViewManagerModel navigation, PageResponses responses) {
@@ -50,54 +51,43 @@ public final class ExerciseProgressView extends JPanel {
 
         exercise.addActionListener(event -> showSelectedExercise());
         refresh.addActionListener(event -> load());
+        calls = new PageCalls(viewModel.getViewName(), navigation, busy -> updateRefreshButton(),
+                this::load, this::clear, viewModel::clear);
         viewModel.addPropertyChangeListener(event -> SwingThreads.onEdt(() -> {
-            final ExerciseProgressState state = (ExerciseProgressState) event.getNewValue();
-            // A worker may have queued a render before the user left or started a fresh load.
-            if (active && state == viewModel.getState()) {
-                render(state);
+            if (calls.acceptsResults()) {
+                render((ExerciseProgressState) event.getNewValue());
             }
         }));
-        // Sign-out goes through the same navigation model as the sidebar, so it also invalidates the load.
-        navigation.addPropertyChangeListener(event -> SwingThreads.onEdt(() ->
-                changePage(viewModel.getViewName().equals(event.getNewValue()))));
 
         render(viewModel.getState());
-        changePage(viewModel.getViewName().equals(navigation.getState()));
-    }
-
-    private void changePage(boolean entering) {
-        if (active != entering) {
-            active = entering;
-            if (entering) {
-                load();
-            } else {
-                viewModel.clear();
-                render(viewModel.getState());
-            }
+        if (viewModel.getViewName().equals(navigation.getState())) {
+            SwingThreads.onEdt(this::load);
         }
     }
 
+    private void clear() {
+        selectedExerciseId = null;
+        viewModel.clear();
+    }
+
     private void load() {
-        final long generation = responses.generation();
-        final long requestId = viewModel.beginLoad();
-        SwingThreads.inBackground(() -> {
-            final Runnable publication = responses.capture(generation, () -> controller.load(requestId));
-            SwingThreads.onEdt(() -> {
-                if (responses.generation() == generation) {
-                    publication.run();
-                }
-            });
-        }, () -> {
-            if (responses.generation() == generation) {
-                viewModel.showFailure(requestId, "Something went wrong. Try again.");
-            }
-        }, () -> { });
+        final Series selected = (Series) exercise.getSelectedItem();
+        if (selected != null) {
+            selectedExerciseId = selected.exerciseId();
+        }
+        calls.load(() -> {
+            viewModel.beginLoad();
+            calls.run(controller::load, () -> viewModel.showFailure("Something went wrong. Try again."), responses);
+        });
     }
 
     private void render(ExerciseProgressState state) {
-        exercise.setModel(new DefaultComboBoxModel<>(state.series().toArray(Series[]::new)));
+        final DefaultComboBoxModel<Series> options = new DefaultComboBoxModel<>(state.series().toArray(Series[]::new));
+        state.series().stream().filter(series -> series.exerciseId().equals(selectedExerciseId))
+                .findFirst().ifPresent(options::setSelectedItem);
+        exercise.setModel(options);
         exercise.setEnabled(!state.series().isEmpty());
-        refresh.setEnabled(active && state.status() != Status.LOADING);
+        updateRefreshButton();
         refresh.setText(state.status() == Status.FAILED ? "Retry" : "Refresh");
 
         if (state.status() == Status.LOADED && state.series().isEmpty()) {
@@ -106,6 +96,11 @@ public final class ExerciseProgressView extends JPanel {
             status.setText(state.message().isEmpty() ? " " : state.message());
         }
         showSelectedExercise();
+    }
+
+    private void updateRefreshButton() {
+        final Status current = viewModel.getState().status();
+        refresh.setEnabled(!calls.isBusy() && (current == Status.LOADED || current == Status.FAILED));
     }
 
     private void showSelectedExercise() {

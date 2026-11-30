@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Immutable display state for the Progress History card. */
-public record ExerciseProgressState(long requestId, Status status, List<Series> series, String message) {
+public record ExerciseProgressState(Status status, List<Series> series, String message) {
     public ExerciseProgressState {
         series = List.copyOf(series);
     }
@@ -14,7 +14,7 @@ public record ExerciseProgressState(long requestId, Status status, List<Series> 
     }
 
     /** One option in the exercise picker and the points to show when it is selected. */
-    public record Series(String label, List<Point> points) {
+    public record Series(String exerciseId, String label, List<Point> points) {
         public Series {
             points = List.copyOf(points);
         }

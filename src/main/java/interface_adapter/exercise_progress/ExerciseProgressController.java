@@ -1,9 +1,8 @@
 package interface_adapter.exercise_progress;
 
 import use_case.view_exercise_progress.ViewExerciseProgressInputBoundary;
-import use_case.view_exercise_progress.ViewExerciseProgressInputData;
 
-/** Starts a history load and associates the response with that request. */
+/** Starts a history load for the current user. */
 public final class ExerciseProgressController {
     private final ViewExerciseProgressInputBoundary inputBoundary;
 
@@ -11,7 +10,7 @@ public final class ExerciseProgressController {
         this.inputBoundary = inputBoundary;
     }
 
-    public void load(long requestId) {
-        inputBoundary.execute(new ViewExerciseProgressInputData(requestId));
+    public void load() {
+        inputBoundary.execute();
     }
 }

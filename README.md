@@ -250,18 +250,20 @@ A new personal record is a heavier weight than the user has lifted for that exer
 
 ### View Exercise Progress
 
+**User story:** 6.
+
 **Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Progress History.
 
 **Success outcome:** The user can see the heaviest completed set, in kilograms, for each day they logged their selected exercise.
 
 1. The system loads the user's saved workouts and lists the exercises they have logged.
-2. The system shows progress for the first exercise. The user can select another exercise to see its progress.
-3. If the user logged the same exercise more than once on a date, the system shows the heaviest set from that date.
+2. The system shows the first exercise's progress. The user can select another exercise.
+3. The chart shows one point per logged date for the selected exercise, at the weight of that day's heaviest completed set.
 
 **Extensions**
 
-- If the user has no completed sets, the system explains how to start seeing progress.
-- If history cannot be loaded, the system explains the failure and lets the user retry.
+- At step 1, if the user has no completed sets, the system explains how to start seeing progress.
+- At step 1, if history cannot be loaded, the system explains the failure and lets the user retry.
 
 ### Follow an Account
 
@@ -495,8 +497,8 @@ In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variabl
 
 The signed-in **Progress History** sidebar entry opens the exercise picker and progress chart.
 [`WorkoutManagerApp`](src/main/java/app/WorkoutManagerApp.java) gives the interactor the current session and
-the shared `SupabaseWorkoutDao.getWorkouts` to load saved workouts for the signed-in account. The view and
-presenter use the app's shared `PageResponses` to publish results for the current sign-in on the Swing event thread.
+the shared `SupabaseWorkoutDao` through the use case's read-only history interface. The view uses `PageCalls` and
+`PageResponses` to publish results on the Swing event thread only for the current page visit and sign-in.
 
 For the persistence demo, log the same exercise on two dates, including two sessions on one date. Confirm that the
 chart shows the heaviest set per date after signing out and signing back in. Sign in as another user and verify that

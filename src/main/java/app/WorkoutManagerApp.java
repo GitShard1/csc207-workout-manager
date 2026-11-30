@@ -274,7 +274,7 @@ public final class WorkoutManagerApp {
         final ExerciseProgressViewModel model = new ExerciseProgressViewModel();
         final ExerciseProgressPresenter presenter = new ExerciseProgressPresenter(model, responses::publish);
         final ExerciseProgressController controller = new ExerciseProgressController(
-                new ViewExerciseProgressInteractor(session, workouts::getWorkouts, presenter));
+                new ViewExerciseProgressInteractor(session, workouts, presenter));
         views.addSignedInView(ExerciseProgressViewModel.VIEW_NAME, ExerciseProgressViewModel.TITLE,
                 new ExerciseProgressView(model, controller, navigation, responses));
     }

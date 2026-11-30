@@ -26,7 +26,6 @@ import static use_case.workout_common.WorkoutFixtures.earlierWorkout;
 import static use_case.workout_common.WorkoutFixtures.logged;
 
 class ViewExerciseProgressInteractorTest {
-    private static final long REQUEST_ID = 42;
     private static final LocalDate FIRST = LocalDate.of(2026, 11, 1);
     private static final LocalDate LATER = FIRST.plusDays(4);
     private final RecordingOutput output = new RecordingOutput();
@@ -40,16 +39,16 @@ class ViewExerciseProgressInteractorTest {
         });
 
         assertEquals(List.of(USER.getUserID()), queries);
-        assertEquals(new ViewExerciseProgressOutputData(REQUEST_ID, List.of()), output.success);
+        assertEquals(new ViewExerciseProgressOutputData(List.of()), output.success);
         assertNull(output.failure);
     }
 
     @Test
     void signedOutRequestsFailWithoutReadingHistory() {
         new ViewExerciseProgressInteractor(Optional::empty,
-                ownerId -> fail("The gateway must never be called while signed out"), output).execute(request());
+                ownerId -> fail("The gateway must never be called while signed out"), output).execute();
 
-        assertEquals(new Failure(REQUEST_ID, "Sign in to view your exercise progress."), output.failure);
+        assertEquals("Sign in to view your exercise progress.", output.failure);
         assertNull(output.success);
     }
 
@@ -59,7 +58,7 @@ class ViewExerciseProgressInteractorTest {
             throw new WorkoutStorageUnavailableException("Private connection details", null);
         });
 
-        assertEquals(new Failure(REQUEST_ID, "Couldn't load your exercise progress. Try again."), output.failure);
+        assertEquals("Couldn't load your exercise progress. Try again.", output.failure);
         assertNull(output.success);
     }
 
@@ -127,14 +126,14 @@ class ViewExerciseProgressInteractorTest {
     void reportsAnEmptySeriesListWhenHistoryHasOnlySkippedExercises() {
         load(ownerId -> List.of(earlierWorkout(FIRST, logged(BENCH_PRESS))));
 
-        assertEquals(new ViewExerciseProgressOutputData(REQUEST_ID, List.of()), output.success);
+        assertEquals(new ViewExerciseProgressOutputData(List.of()), output.success);
     }
 
     @Test
     void outputMakesDefensiveCopiesOfBothLists() {
         final List<DailyWeight> weights = new ArrayList<>(List.of(new DailyWeight(FIRST, 35)));
         final List<ExerciseSeries> series = new ArrayList<>(List.of(new ExerciseSeries("press", "Press", weights)));
-        final ViewExerciseProgressOutputData result = new ViewExerciseProgressOutputData(REQUEST_ID, series);
+        final ViewExerciseProgressOutputData result = new ViewExerciseProgressOutputData(series);
 
         weights.clear();
         series.clear();
@@ -144,23 +143,16 @@ class ViewExerciseProgressInteractorTest {
     }
 
     private void load(ExerciseProgressHistoryDataAccessInterface history) {
-        new ViewExerciseProgressInteractor(() -> Optional.of(USER), history, output).execute(request());
-    }
-
-    private static ViewExerciseProgressInputData request() {
-        return new ViewExerciseProgressInputData(REQUEST_ID);
+        new ViewExerciseProgressInteractor(() -> Optional.of(USER), history, output).execute();
     }
 
     private static Exercise exercise(String id, String name) {
         return new Exercise(id, name, "", BodyPart.CHEST, "", List.of(), "", "", List.of());
     }
 
-    private record Failure(long requestId, String message) {
-    }
-
     private static final class RecordingOutput implements ViewExerciseProgressOutputBoundary {
         private ViewExerciseProgressOutputData success;
-        private Failure failure;
+        private String failure;
 
         @Override
         public void prepareSuccessView(ViewExerciseProgressOutputData outputData) {
@@ -168,8 +160,8 @@ class ViewExerciseProgressInteractorTest {
         }
 
         @Override
-        public void prepareFailView(long requestId, String message) {
-            failure = new Failure(requestId, message);
+        public void prepareFailView(String message) {
+            failure = message;
         }
     }
 }

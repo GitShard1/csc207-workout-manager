@@ -17,6 +17,7 @@ import use_case.view_exercise_progress.ExerciseProgressHistoryDataAccessInterfac
 import use_case.view_exercise_progress.ViewExerciseProgressInteractor;
 import use_case.workout_common.WorkoutStorageUnavailableException;
 
+import javax.accessibility.AccessibleContext;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
@@ -49,7 +50,6 @@ class ExerciseProgressViewTest {
     private final InMemorySessionStore session = new InMemorySessionStore();
     private final ViewManagerModel navigation = new ViewManagerModel(LOGIN);
     private final List<UUID> historyReads = new CopyOnWriteArrayList<>();
-    private final List<Long> finishedRequests = new CopyOnWriteArrayList<>();
     private volatile ExerciseProgressHistoryDataAccessInterface history = ownerId -> List.of();
     private ViewManager cards;
     private ExerciseProgressView view;
@@ -63,13 +63,7 @@ class ExerciseProgressViewTest {
             historyReads.add(ownerId);
             return history.getWorkouts(ownerId);
         }, new ExerciseProgressPresenter(model, responses::publish));
-        final ExerciseProgressController controller = new ExerciseProgressController(input -> {
-            try {
-                interactor.execute(input);
-            } finally {
-                finishedRequests.add(input.requestId());
-            }
-        });
+        final ExerciseProgressController controller = new ExerciseProgressController(interactor);
 
         onEdt(() -> {
             cards = new ViewManager(navigation);
@@ -98,24 +92,46 @@ class ExerciseProgressViewTest {
     }
 
     @Test
-    void refreshReplacesThePreviousSeries() throws Exception {
-        history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 55));
+    void refreshKeepsTheSelectedExerciseAndShowsItsNewSeries() throws Exception {
+        history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 55), workout(ownerId, SQUAT, DATE, 80));
         onEdt(this::openProgress);
-        await(() -> chartDescription().endsWith("55.0 kg."));
+        await(() -> button(view, "Refresh").isEnabled());
+        onEdt(() -> picker().setSelectedIndex(1));
 
-        history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 57.5),
-                workout(ownerId, BENCH_PRESS, DATE.plusDays(1), 60));
+        final Exercise renamedSquat = new Exercise(SQUAT.getExerciseID(), "Zercher Squat", "", SQUAT.getBodyPart(),
+                "", List.of(), "", "", List.of());
+        history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 57.5), workout(ownerId, SQUAT, DATE, 82.5),
+                workout(ownerId, renamedSquat, DATE.plusDays(1), 85));
         onEdt(() -> button(view, "Refresh").doClick(0));
         await(() -> chartDescription().startsWith("2 logged dates."));
 
-        onEdt(() -> assertTrue(chartDescription().endsWith("60.0 kg.")));
+        onEdt(() -> {
+            assertEquals(renamedSquat.getName(), picker().getSelectedItem().toString());
+            assertTrue(chartDescription().endsWith("85.0 kg."));
+        });
         assertEquals(List.of(USER.getUserID(), USER.getUserID()), historyReads);
+    }
+
+    @Test
+    void refreshSelectsTheFirstExerciseWhenTheSelectedOneDisappears() throws Exception {
+        history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 55), workout(ownerId, SQUAT, DATE, 80));
+        onEdt(this::openProgress);
+        await(() -> button(view, "Refresh").isEnabled());
+
+        history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 60));
+        onEdt(() -> {
+            picker().setSelectedIndex(1);
+            button(view, "Refresh").doClick(0);
+        });
+        await(() -> chartDescription().endsWith("60.0 kg."));
+
+        onEdt(() -> assertEquals(BENCH_PRESS.getName(), picker().getSelectedItem().toString()));
     }
 
     @Test
     void emptyHistoryShowsGuidanceAndLeavesRefreshAvailable() throws Exception {
         onEdt(this::openProgress);
-        await(() -> status().contains("No exercise progress yet."));
+        await(() -> status().contains("No exercise progress yet.") && button(view, "Refresh").isEnabled());
 
         onEdt(() -> {
             assertFalse(picker().isEnabled());
@@ -130,7 +146,7 @@ class ExerciseProgressViewTest {
             throw new WorkoutStorageUnavailableException("Offline", null);
         };
         onEdt(this::openProgress);
-        await(() -> status().contains("Try again."));
+        await(() -> status().contains("Try again.") && button(view, "Retry").isEnabled());
 
         history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 0));
         onEdt(() -> {
@@ -147,7 +163,7 @@ class ExerciseProgressViewTest {
             throw new IllegalStateException("Test worker failure");
         };
         onEdt(this::openProgress);
-        await(() -> status().contains("Try again."));
+        await(() -> status().contains("Try again.") && button(view, "Retry").isEnabled());
 
         history = ownerId -> List.of(workout(ownerId, BENCH_PRESS, DATE, 50));
         onEdt(() -> button(view, "Retry").doClick(0));
@@ -168,20 +184,29 @@ class ExerciseProgressViewTest {
     }
 
     @Test
-    void lateSuccessFromThePreviousAccountCannotReplaceTheNewChart() throws Exception {
-        assertLateRequestIsDiscarded(false);
+    void lateSuccessFromThePreviousAccountIsDiscarded() throws Exception {
+        assertLateRequestIsDiscarded(SECOND_USER, false);
     }
 
     @Test
-    void lateFailureFromThePreviousAccountCannotReplaceTheNewChart() throws Exception {
-        assertLateRequestIsDiscarded(true);
+    void lateFailureFromThePreviousAccountIsDiscarded() throws Exception {
+        assertLateRequestIsDiscarded(SECOND_USER, true);
     }
 
-    private void assertLateRequestIsDiscarded(boolean failFirstRequest) throws Exception {
+    @Test
+    void lateSuccessFromAnEarlierVisitInTheSameSessionIsDiscarded() throws Exception {
+        assertLateRequestIsDiscarded(USER, false);
+    }
+
+    private void assertLateRequestIsDiscarded(User nextUser, boolean failFirstRequest) throws Exception {
         final CountDownLatch oldRequestStarted = new CountDownLatch(1);
         final CountDownLatch releaseOldRequest = new CountDownLatch(1);
+        final CountDownLatch newRequestStarted = new CountDownLatch(1);
+        final CountDownLatch releaseNewRequest = new CountDownLatch(1);
+        final List<String> displayedCharts = new CopyOnWriteArrayList<>();
+        final List<String> displayedStatuses = new CopyOnWriteArrayList<>();
         history = ownerId -> {
-            if (ownerId.equals(USER.getUserID())) {
+            if (historyReads.size() == 1) {
                 oldRequestStarted.countDown();
                 waitForRelease(releaseOldRequest);
                 if (failFirstRequest) {
@@ -189,32 +214,57 @@ class ExerciseProgressViewTest {
                 }
                 return List.of(workout(ownerId, BENCH_PRESS, DATE, 100));
             }
+            newRequestStarted.countDown();
+            waitForRelease(releaseNewRequest);
             return List.of(workout(ownerId, SQUAT, DATE, 65));
         };
 
         try {
-            onEdt(this::openProgress);
+            onEdt(() -> {
+                find(view, ExerciseProgressChart.class, component -> true).getAccessibleContext()
+                        .addPropertyChangeListener(event -> {
+                            if (AccessibleContext.ACCESSIBLE_DESCRIPTION_PROPERTY.equals(event.getPropertyName())) {
+                                displayedCharts.add((String) event.getNewValue());
+                            }
+                        });
+                label(view, "Exercise progress status").addPropertyChangeListener("text",
+                        event -> displayedStatuses.add((String) event.getNewValue()));
+                openProgress();
+            });
             assertTrue(oldRequestStarted.await(5, TimeUnit.SECONDS));
             onEdt(() -> {
                 assertEquals("Loading exercise progress...", status());
                 assertFalse(button(view, "Refresh").isEnabled());
-                signOut();
-                signIn(SECOND_USER);
+                if (nextUser == USER) {
+                    navigation.setState(HOME);
+                } else {
+                    signOut();
+                    signIn(nextUser);
+                }
                 openProgress();
+                assertEquals(0, picker().getItemCount());
+                assertEquals("", chartDescription());
             });
-            await(() -> chartDescription().endsWith("65.0 kg."));
+            releaseOldRequest.countDown();
+            assertTrue(newRequestStarted.await(5, TimeUnit.SECONDS));
+            onEdt(() -> {
+                assertEquals("Loading exercise progress...", status());
+                assertEquals("", chartDescription());
+            });
         } finally {
             releaseOldRequest.countDown();
+            releaseNewRequest.countDown();
         }
 
-        await(() -> finishedRequests.size() == 2);
+        await(() -> chartDescription().endsWith("65.0 kg."));
         onEdt(() -> {
             assertEquals(1, picker().getItemCount());
             assertEquals(SQUAT.getName(), picker().getSelectedItem().toString());
-            assertTrue(chartDescription().endsWith("65.0 kg."));
             assertEquals(" ", status());
         });
-        assertEquals(List.of(USER.getUserID(), SECOND_USER.getUserID()), historyReads);
+        assertTrue(displayedCharts.stream().noneMatch(description -> description.endsWith("100.0 kg.")));
+        assertTrue(displayedStatuses.stream().noneMatch(message -> message.contains("Try again.")));
+        assertEquals(List.of(USER.getUserID(), nextUser.getUserID()), historyReads);
     }
 
     private static void waitForRelease(CountDownLatch release) {
