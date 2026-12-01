@@ -32,7 +32,9 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.table.TableColumn;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
@@ -186,6 +188,22 @@ class PlanEditorViewTest {
             assertEquals("Barbell Bench Press", table(view).getModel().getValueAt(1, NAME_COLUMN));
             assertEquals(2, table(view).getModel().getValueAt(1, NUMBER_COLUMN));
             assertEquals(0, table(view).getSelectedRow());
+        });
+    }
+
+    @Test
+    void numberColumnIsNarrowAndCentredTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> {
+            final JTable table = table(view);
+            table.setSize(600, 200);
+            table.doLayout();
+            final TableColumn numberColumn = table.getColumnModel().getColumn(NUMBER_COLUMN);
+            final TableColumn nameColumn = table.getColumnModel().getColumn(NAME_COLUMN);
+            final Component cell = table.prepareRenderer(table.getCellRenderer(0, NUMBER_COLUMN), 0, NUMBER_COLUMN);
+
+            assertEquals(SwingConstants.CENTER, ((JLabel) cell).getHorizontalAlignment());
+            assertTrue(numberColumn.getWidth() < nameColumn.getWidth());
         });
     }
 

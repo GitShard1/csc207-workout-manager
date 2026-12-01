@@ -26,7 +26,9 @@ import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.event.TableModelEvent;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -50,6 +52,7 @@ public class LogWorkoutView extends JPanel {
     private static final int WEIGHT_COLUMN = 2;
     private static final int REPS_COLUMN = 3;
     private static final int DONE_COLUMN = 4;
+    private static final int SET_COLUMN_WIDTH = 48;
     private static final int SECONDS_PER_HOUR = 3600;
     private static final int SECONDS_PER_MINUTE = 60;
     private static final String DEFAULT_STATUS = "Completed sets are saved to your history when you finish.";
@@ -151,6 +154,14 @@ public class LogWorkoutView extends JPanel {
         setsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         setsTable.setDefaultEditor(Integer.class, new NumberCellEditor(Integer::valueOf));
         setsTable.setDefaultEditor(Double.class, new NumberCellEditor(Double::valueOf));
+        // Every exercise's model has the same columns, so keep this setup when the model changes
+        setsTable.setAutoCreateColumnsFromModel(false);
+        final var setRenderer = new DefaultTableCellRenderer();
+        setRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        final TableColumn setColumn = setsTable.getColumnModel().getColumn(SET_COLUMN);
+        setColumn.setCellRenderer(setRenderer);
+        setColumn.setPreferredWidth(SET_COLUMN_WIDTH);
+        setColumn.setMaxWidth(SET_COLUMN_WIDTH);
 
         final JPanel setButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
         setButtons.add(addSetButton);

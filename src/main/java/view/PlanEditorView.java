@@ -21,10 +21,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
 import java.awt.BorderLayout;
 import java.awt.Dialog;
 import java.awt.Dimension;
@@ -49,6 +51,7 @@ public class PlanEditorView extends JPanel {
     private static final int REPS_COLUMN = 3;
     private static final int WEIGHT_COLUMN = 4;
     private static final int ID_COLUMN = 5;
+    private static final int NUMBER_COLUMN_WIDTH = 48;
 
     private final PlanEditorViewModel viewModel;
     private final CreatePlanController createPlanController;
@@ -170,6 +173,12 @@ public class PlanEditorView extends JPanel {
         renderer.putClientProperty("html.disable", true);
         exerciseTable.setDefaultRenderer(String.class, renderer);
         exerciseTable.removeColumn(exerciseTable.getColumnModel().getColumn(ID_COLUMN));
+        final var numberRenderer = new DefaultTableCellRenderer();
+        numberRenderer.setHorizontalAlignment(SwingConstants.CENTER);
+        final TableColumn numberColumn = exerciseTable.getColumnModel().getColumn(NUMBER_COLUMN);
+        numberColumn.setCellRenderer(numberRenderer);
+        numberColumn.setPreferredWidth(NUMBER_COLUMN_WIDTH);
+        numberColumn.setMaxWidth(NUMBER_COLUMN_WIDTH);
         exercises.add(new JScrollPane(exerciseTable), BorderLayout.CENTER);
 
         final JPanel rowButtons = new JPanel(new GridLayout(0, 1, 0, 8));

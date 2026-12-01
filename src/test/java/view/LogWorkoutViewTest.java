@@ -15,9 +15,13 @@ import use_case.finish_workout.FinishWorkoutOutputData;
 import use_case.start_workout.StartWorkoutOutputData;
 import use_case.workout_common.SetEntry;
 
+import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.table.TableColumn;
+import java.awt.Component;
 import java.awt.Container;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -319,6 +323,24 @@ class LogWorkoutViewTest {
 
             assertFalse(table().isEditing());
             assertEquals(65.0, cell(0, WEIGHT_COLUMN));
+        });
+    }
+
+    @Test
+    void setColumnStaysNarrowAndCentredAfterSwitchingExerciseTest() throws Exception {
+        buildAndLoad();
+
+        onEdt(() -> {
+            button(view, "Next exercise").doClick(0);
+            final JTable table = table();
+            table.setSize(600, 200);
+            table.doLayout();
+            final TableColumn setColumn = table.getColumnModel().getColumn(SET_COLUMN);
+            final TableColumn previousColumn = table.getColumnModel().getColumn(PREVIOUS_COLUMN);
+            final Component cell = table.prepareRenderer(table.getCellRenderer(0, SET_COLUMN), 0, SET_COLUMN);
+
+            assertEquals(SwingConstants.CENTER, ((JLabel) cell).getHorizontalAlignment());
+            assertTrue(setColumn.getWidth() < previousColumn.getWidth());
         });
     }
 
