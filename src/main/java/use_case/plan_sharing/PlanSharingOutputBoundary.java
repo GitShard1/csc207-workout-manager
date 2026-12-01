@@ -5,6 +5,10 @@ import use_case.plan_sharing.PlanSharingGateway.GeneratedCode;
 import use_case.plan_sharing.PlanSharingGateway.Preview;
 
 public interface PlanSharingOutputBoundary {
+    void statusFailed(PlanSharingException.Reason reason);
+
+    void showStatus(PlanSharingGateway.ShareStatus status);
+
     void showGenerated(GeneratedCode code);
 
     void showRevoked();

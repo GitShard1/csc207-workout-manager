@@ -1,116 +1,84 @@
 package view;
 
+import interface_adapter.PageResponses;
 import interface_adapter.plan_sharing.PlanSharingController;
 import interface_adapter.plan_sharing.PlanSharingState;
-import interface_adapter.plan_sharing.PlanSharingViewModel;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
-import java.awt.BorderLayout;
-import java.awt.Dimension;
+import javax.swing.Timer;
 import java.awt.FlowLayout;
 import java.awt.HeadlessException;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
-import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.LongSupplier;
 
-/** The share and redemption controls for the Workout Plans page. */
+/** Owner controls and status for the selected workout plan. */
 final class PlanSharingPanel extends JPanel {
     private static final DateTimeFormatter EXPIRY = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
             .withZone(ZoneId.systemDefault());
-
-    private final PlanSharingController controller;
-    private final PlanSharingViewModel model;
-    private final Consumer<Runnable> run;
-    private final Consumer<UUID> refreshPlans;
-    private final LongSupplier sessionGeneration;
-
     private final JButton share = new JButton("Share plan");
     private final JButton revoke = new JButton("Revoke code");
     private final JButton copyCode = new JButton("Copy code");
-    private final JButton enterCode = new JButton("Enter code");
-    private final JButton preview = new JButton("Preview plan");
-    private final JButton save = new JButton("Save copy");
-    private final JTextField generatedCode = new JTextField(24);
-    private final JTextField enteredCode = new JTextField(24);
+    private final JButton retry = new JButton("Retry status");
+    private final JTextField generatedCode = new JTextField(25);
     private final JLabel expiry = new JLabel(" ");
-    private final JLabel previewName = new JLabel(" ");
     private final JLabel status = new JLabel(" ");
-    private final JPanel redemption = new JPanel();
-    private final DefaultTableModel exercises =
-            new DefaultTableModel(new String[]{"Exercise", "Sets", "Reps", "Weight (kg)"}, 0) {
-                @Override
-                public boolean isCellEditable(int row, int column) {
-                    return false;
-                }
-            };
-
+    private final PlanSharingController controller;
+    private final PageResponses responses;
+    private final Timer expirationTimer = new Timer(0, event -> updateExpiry());
     private UUID selectedPlan;
-    private String revision;
-    private PendingCopy pending;
+    private long lookup;
+    private Instant expiresAt;
     private boolean busy;
 
-    PlanSharingPanel(PlanSharingController controller, PlanSharingViewModel model, Consumer<Runnable> run,
-                     Consumer<UUID> refreshPlans, LongSupplier sessionGeneration) {
-        super(new BorderLayout(0, 8));
+    PlanSharingPanel(PlanSharingController controller, PageResponses responses, Consumer<Runnable> run) {
         this.controller = controller;
-        this.model = model;
-        this.run = run;
-        this.refreshPlans = refreshPlans;
-        this.sessionGeneration = sessionGeneration;
-        setBorder(BorderFactory.createTitledBorder("Share a workout plan"));
-
-        final JPanel ownerActions = new JPanel();
-        ownerActions.setLayout(new BoxLayout(ownerActions, BoxLayout.PAGE_AXIS));
-        ownerActions.add(row(share, revoke));
-        ownerActions.add(row(new JLabel("Anyone signed in with the code can copy this plan.")));
+        this.responses = responses;
+        setLayout(new BoxLayout(this, BoxLayout.PAGE_AXIS));
+        setBorder(BorderFactory.createTitledBorder("Share selected plan"));
         final JLabel generatedLabel = new JLabel("Your share code");
         generatedLabel.setLabelFor(generatedCode);
         generatedCode.setEditable(false);
-        ownerActions.add(row(generatedLabel, generatedCode, copyCode));
+        add(row(share, revoke, retry));
+        add(row(new JLabel("Anyone signed in with the code can copy this plan.")));
+        add(row(generatedLabel, generatedCode, copyCode));
         expiry.setName("Share code expiration");
-        ownerActions.add(row(expiry, enterCode));
-        add(ownerActions, BorderLayout.NORTH);
-
-        redemption.setLayout(new BoxLayout(redemption, BoxLayout.PAGE_AXIS));
-        final JLabel codeLabel = new JLabel("Share code");
-        codeLabel.setLabelFor(enteredCode);
-        redemption.add(row(codeLabel, enteredCode, preview));
-        previewName.setName("Shared plan name");
-        previewName.putClientProperty("html.disable", true);
-        redemption.add(row(previewName));
-        final JTable previewTable = new JTable(exercises);
-        previewTable.setName("Shared plan exercises");
-        previewTable.setPreferredScrollableViewportSize(new Dimension(350, 145));
-        final var renderer = new DefaultTableCellRenderer();
-        renderer.putClientProperty("html.disable", true);
-        previewTable.setDefaultRenderer(Object.class, renderer);
-        redemption.add(new JScrollPane(previewTable));
-        redemption.add(row(save));
-        add(redemption, BorderLayout.CENTER);
         status.setName("Workout plans status");
-        add(status, BorderLayout.SOUTH);
-        connectActions();
+        add(row(expiry));
+        add(row(status));
+        retry.setVisible(false);
+        expirationTimer.setRepeats(false);
+        retry.addActionListener(event -> loadStatus());
+        share.addActionListener(event -> {
+            final UUID planId = selectedPlan;
+            lookup++;
+            clearCode();
+            expiry.setText("Generating code...");
+            run.accept(() -> controller.generate(planId));
+        });
+        revoke.addActionListener(event -> {
+            final UUID planId = selectedPlan;
+            lookup++;
+            status.setText("Revoking code...");
+            run.accept(() -> controller.revoke(planId));
+        });
+        copyCode.addActionListener(event -> copyCode());
         updateButtons();
     }
 
-    private static JPanel row(java.awt.Component... components) {
+    static JPanel row(java.awt.Component... components) {
         final JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING));
         for (java.awt.Component component : components) {
             row.add(component);
@@ -118,51 +86,38 @@ final class PlanSharingPanel extends JPanel {
         return row;
     }
 
-    private void connectActions() {
-        share.addActionListener(event -> {
-            final UUID planId = selectedPlan;
-            clearGeneratedCode();
-            dispatch("Generating code...", () -> controller.generate(planId));
-        });
-        revoke.addActionListener(event -> {
-            final UUID planId = selectedPlan;
-            dispatch("Revoking code...", () -> controller.revoke(planId));
-        });
-        copyCode.addActionListener(event -> copyCode());
-        redemption.setVisible(false);
-        enterCode.addActionListener(event -> {
-            redemption.setVisible(true);
-            enteredCode.requestFocusInWindow();
-            revalidate();
-        });
-        preview.addActionListener(event -> previewCode());
-        enteredCode.addActionListener(event -> preview.doClick(0));
-        save.addActionListener(event -> saveCopy());
-        enteredCode.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent event) {
-                clearPreview();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent event) {
-                clearPreview();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent event) {
-                clearPreview();
-            }
-        });
-        model.addPropertyChangeListener(event -> render((PlanSharingState) event.getNewValue()));
-    }
-
     void selectPlan(UUID planId) {
-        if (!java.util.Objects.equals(planId, selectedPlan)) {
+        if (!Objects.equals(planId, selectedPlan)) {
             selectedPlan = planId;
-            clearGeneratedCode();
+            lookup++;
+            clearCode();
+            status.setText(" ");
+            expiry.setText(" ");
+            if (planId != null) {
+                loadStatus();
+            }
         }
         updateButtons();
+    }
+
+    private void loadStatus() {
+        final UUID planId = selectedPlan;
+        final long request = ++lookup;
+        final long session = responses.generation();
+        retry.setVisible(false);
+        expiry.setText("Checking share code...");
+        SwingThreads.inBackground(() -> {
+            final Runnable publish = responses.capture(session, () -> controller.status(planId));
+            SwingThreads.onEdt(() -> {
+                if (lookup == request && responses.generation() == session) {
+                    publish.run();
+                }
+            });
+        }, () -> {
+            if (lookup == request && responses.generation() == session) {
+                statusFailed();
+            }
+        }, () -> { });
     }
 
     void setBusy(boolean busy) {
@@ -170,91 +125,55 @@ final class PlanSharingPanel extends JPanel {
         updateButtons();
     }
 
-    void leave() {
-        clearGeneratedCode();
-        enteredCode.setText("");
-        clearPreview();
-        redemption.setVisible(false);
-        if (pending != null && pending.generation() != sessionGeneration.getAsLong()) {
-            pending = null;
+    void generated(PlanSharingState.Generated code) {
+        generatedCode.setText(code.code());
+        status.setText("Share code generated.");
+        showExpiry(code.expiresAt());
+    }
+
+    void revoked() {
+        status.setText("Share code revoked.");
+        showExpiry(null);
+    }
+
+    void showExpiry(Instant expiration) {
+        expiresAt = expiration;
+        retry.setVisible(false);
+        updateExpiry();
+    }
+
+    private void updateExpiry() {
+        if (expiresAt == null || !expiresAt.isAfter(Instant.now())) {
+            clearCode();
+            expiry.setText("No active code");
+        } else {
+            expiry.setText("Expires " + EXPIRY.format(expiresAt));
+            final long remaining = Duration.between(Instant.now(), expiresAt).toMillis();
+            expirationTimer.setInitialDelay((int) Math.clamp(remaining + 1, 1, Integer.MAX_VALUE));
+            expirationTimer.restart();
         }
-        model.setState(new PlanSharingState.Empty());
-        status.setText(" ");
+        updateButtons();
     }
 
-    void showRequestError() {
-        status.setText("Couldn't complete the request. Please try again.");
+    void statusFailed() {
+        clearCode();
+        expiry.setText("Couldn't check the share code.");
+        retry.setVisible(selectedPlan != null);
+        updateButtons();
     }
 
-    private void previewCode() {
-        final String code = enteredCode.getText();
-        clearPreview();
-        dispatch("Opening preview...", () -> controller.preview(code));
-    }
-
-    private void saveCopy() {
-        final String code = enteredCode.getText().strip().toLowerCase(Locale.ROOT);
-        final long generation = sessionGeneration.getAsLong();
-        final String shownRevision = revision;
-        if (pending == null || !pending.matches(generation, code)) {
-            pending = new PendingCopy(generation, code, UUID.randomUUID());
-        }
-        final UUID requestId = pending.id();
-        dispatch("Saving copy...", () -> controller.copy(code, shownRevision, requestId));
-    }
-
-    private void dispatch(String message, Runnable operation) {
+    void ownerFailure(String message) {
         status.setText(message);
-        run.accept(operation);
-    }
-
-    private void render(PlanSharingState state) {
-        switch (state) {
-            case PlanSharingState.Empty ignored -> { }
-            case PlanSharingState.Generated code -> {
-                generatedCode.setText(code.code());
-                expiry.setText("Expires " + EXPIRY.format(code.expiresAt()));
-                status.setText("Share code generated.");
-            }
-            case PlanSharingState.Revoked ignored -> {
-                clearGeneratedCode();
-                status.setText("Share code revoked.");
-            }
-            case PlanSharingState.Preview plan -> {
-                revision = plan.revision();
-                previewName.setText(plan.name());
-                for (var exercise : plan.exercises()) {
-                    exercises.addRow(new Object[]{exercise.name(), exercise.sets(), exercise.reps(),
-                            exercise.weight()});
-                }
-                status.setText(" ");
-            }
-            case PlanSharingState.Saved saved -> {
-                pending = null;
-                clearPreview();
-                status.setText("Saved " + saved.name() + ".");
-                refreshPlans.accept(saved.id());
-            }
-            case PlanSharingState.Failure failure -> {
-                if (failure.clearPreview()) {
-                    clearPreview();
-                }
-                status.setText(failure.message());
-            }
-        }
+        clearCode();
+        loadStatus();
         updateButtons();
     }
 
-    private void clearGeneratedCode() {
+    private void clearCode() {
+        expiresAt = null;
+        expirationTimer.stop();
+        retry.setVisible(false);
         generatedCode.setText("");
-        expiry.setText(" ");
-    }
-
-    private void clearPreview() {
-        revision = null;
-        previewName.setText(" ");
-        exercises.setRowCount(0);
-        updateButtons();
     }
 
     private void copyCode() {
@@ -271,17 +190,8 @@ final class PlanSharingPanel extends JPanel {
 
     private void updateButtons() {
         share.setEnabled(!busy && selectedPlan != null);
-        revoke.setEnabled(!busy && selectedPlan != null);
-        copyCode.setEnabled(!busy && !generatedCode.getText().isBlank());
-        enterCode.setEnabled(!busy);
-        enteredCode.setEnabled(!busy);
-        preview.setEnabled(!busy && !enteredCode.getText().isBlank());
-        save.setEnabled(!busy && revision != null);
-    }
-
-    private record PendingCopy(long generation, String code, UUID id) {
-        private boolean matches(long currentGeneration, String currentCode) {
-            return generation == currentGeneration && code.equals(currentCode);
-        }
+        retry.setEnabled(!busy);
+        revoke.setEnabled(!busy && expiresAt != null);
+        copyCode.setEnabled(!busy && expiresAt != null && !generatedCode.getText().isEmpty());
     }
 }

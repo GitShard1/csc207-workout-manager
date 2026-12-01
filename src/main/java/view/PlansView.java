@@ -11,6 +11,7 @@ import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plan_sharing.PlanSharingController;
+import interface_adapter.plan_sharing.PlanSharingState;
 import interface_adapter.plan_sharing.PlanSharingViewModel;
 import interface_adapter.plans.ListPlansController;
 import interface_adapter.plans.PlansState;
@@ -54,7 +55,13 @@ public class PlansView extends JPanel {
     private final JButton editPlan = new JButton("Edit plan");
     private final JButton deletePlan = new JButton("Delete");
     private final JButton startWorkout = new JButton("Start workout");
-    private final JButton refresh = new JButton("Refresh plans");
+    private final JButton retry = new JButton("Retry");
+    private final JButton addFromCode = new JButton("Add from code...");
+    private final JLabel savedMessage = new JLabel();
+    private final RedeemPlanPanel redemption;
+    private JDialog redeemDialog;
+    private boolean redeeming;
+    private boolean loadingPlans;
 
     // The plans currently listed, in the same order as the list rows (to get a row's plan id)
     private List<PlansState.PlanItem> shownPlans = List.of();
@@ -97,8 +104,12 @@ public class PlansView extends JPanel {
         this.listPlansController = listPlansController;
         this.responses = responses;
         sharing = sharingController == null ? null
-                : new PlanSharingPanel(sharingController, sharingModel, this::runSharing,
-                        this::refreshAfterCopy, responses::generation);
+                : new PlanSharingPanel(sharingController, responses, this::runSharing);
+        redemption = sharing == null ? null : new RedeemPlanPanel(sharingController, this::runSharing,
+                responses::generation, this::closeRedemption);
+        if (sharing != null) {
+            sharingModel.addPropertyChangeListener(event -> renderSharing((PlanSharingState) event.getNewValue()));
+        }
         aiPlan = aiPlanController == null || responses == null ? null
                 : new AiPlanPanel(aiPlanViewModel, aiPlanController, this::runAiPlan, this::hideAiPlanDialog);
         setBorder(new EmptyBorder(16, 20, 16, 20));
@@ -107,7 +118,19 @@ public class PlansView extends JPanel {
         header.setLayout(new BoxLayout(header, BoxLayout.PAGE_AXIS));
         header.add(new JLabel(PlansViewModel.TITLE));
         error.setName("Plans error");
-        header.add(error);
+        final JPanel feedback = PlanSharingPanel.row(error, retry);
+        retry.setVisible(false);
+        savedMessage.setName("Saved plan confirmation");
+        header.add(feedback);
+        header.add(savedMessage);
+        final JPanel pageActions = PlanSharingPanel.row(newPlan);
+        if (aiPlan != null) {
+            pageActions.add(buildWithAi);
+        }
+        if (sharing != null) {
+            pageActions.add(addFromCode);
+        }
+        header.add(pageActions);
         add(header, BorderLayout.NORTH);
 
         planList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -115,23 +138,25 @@ public class PlansView extends JPanel {
         final JScrollPane planScroll = new JScrollPane(planList);
         planScroll.setPreferredSize(new Dimension(320, 230));
         content.add(planScroll, BorderLayout.CENTER);
-        if (sharing != null) {
-            content.add(sharing, BorderLayout.EAST);
-        }
-        add(content, BorderLayout.CENTER);
-
+        final JPanel planActions = new JPanel(new BorderLayout());
         final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         if (startWorkoutController != null) {
             actions.add(startWorkout);
         }
-        actions.add(newPlan);
-        if (aiPlan != null) {
-            actions.add(buildWithAi);
-        }
         actions.add(editPlan);
         actions.add(deletePlan);
-        actions.add(refresh);
-        add(actions, BorderLayout.SOUTH);
+        planActions.add(actions, BorderLayout.NORTH);
+        if (sharing != null) {
+            planActions.add(sharing, BorderLayout.CENTER);
+        }
+        content.add(planActions, BorderLayout.SOUTH);
+        add(content, BorderLayout.CENTER);
+
+        addFromCode.addActionListener(event -> {
+            redeeming = true;
+            redemption.clear();
+            showRedemption(redemption);
+        });
 
         // New plan: an empty editor
         newPlan.addActionListener(event -> {
@@ -174,8 +199,12 @@ public class PlansView extends JPanel {
             }
         });
 
-        planList.addListSelectionListener(event -> updateButtons());
-        refresh.addActionListener(event -> loadPlans());
+        planList.addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting()) {
+                updateButtons();
+            }
+        });
+        retry.addActionListener(event -> loadPlans());
 
         // Load the list every time the page opens, and clear it when left so the next account never sees it
         calls = new PageCalls(PlansViewModel.VIEW_NAME, viewManagerModel, this::setBusy,
@@ -183,7 +212,10 @@ public class PlansView extends JPanel {
                 () -> {
                     copiedPlan = null;
                     if (sharing != null) {
-                        sharing.leave();
+                        closeRedemption();
+                        sharing.selectPlan(null);
+                        savedMessage.setText("");
+                        sharingModel.setState(new PlanSharingState.Empty());
                     }
                     if (aiPlan != null) {
                         aiPlan.clear();
@@ -202,7 +234,14 @@ public class PlansView extends JPanel {
     }
 
     private void loadPlans() {
-        calls.load(() -> run(listPlansController::execute));
+        calls.load(() -> {
+            loadingPlans = true;
+            retry.setVisible(false);
+            run(listPlansController::execute, () -> {
+                error.setText("Couldn't load your plans. Please try again.");
+                retry.setVisible(true);
+            });
+        });
     }
 
     private void refreshAfterCopy(UUID planId) {
@@ -212,7 +251,10 @@ public class PlansView extends JPanel {
 
     /** Runs controller calls off the Swing thread (they go over the network), with the page disabled meanwhile. */
     private void run(Runnable controllerCalls) {
-        final Runnable onFailure = () -> error.setText("Something went wrong. Please try again.");
+        run(controllerCalls, () -> error.setText("Something went wrong. Please try again."));
+    }
+
+    private void run(Runnable controllerCalls, Runnable onFailure) {
         if (responses == null) {
             calls.run(controllerCalls, onFailure);
         } else {
@@ -254,10 +296,66 @@ public class PlansView extends JPanel {
     }
 
     private void runSharing(Runnable controllerCall) {
-        calls.run(controllerCall, sharing::showRequestError, responses);
+        calls.run(controllerCall, () -> sharingFailure("Couldn't complete the request. Please try again.", false),
+                responses);
+    }
+
+    void showRedemption(JPanel content) {
+        redeemDialog = new JDialog(SwingUtilities.getWindowAncestor(this), "Add from code",
+                Dialog.ModalityType.APPLICATION_MODAL);
+        redeemDialog.setContentPane(content);
+        redeemDialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        redeemDialog.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                if (!calls.isBusy()) {
+                    closeRedemption();
+                }
+            }
+        });
+        redeemDialog.pack();
+        redeemDialog.setLocationRelativeTo(this);
+        SwingUtilities.invokeLater(redemption::focusCode);
+        redeemDialog.setVisible(true);
+    }
+
+    void closeRedemption() {
+        redeeming = false;
+        if (redeemDialog != null) {
+            redeemDialog.dispose();
+            redeemDialog = null;
+        }
+        redemption.clear();
+    }
+
+    private void sharingFailure(String message, boolean discardPreview) {
+        if (redeeming) {
+            redemption.showFailure(message, discardPreview);
+        } else {
+            sharing.ownerFailure(message);
+        }
+    }
+
+    private void renderSharing(PlanSharingState state) {
+        switch (state) {
+            case PlanSharingState.Empty ignored -> { }
+            case PlanSharingState.Status result -> sharing.showExpiry(result.expiresAt());
+            case PlanSharingState.StatusFailed ignored -> sharing.statusFailed();
+            case PlanSharingState.Generated code -> sharing.generated(code);
+            case PlanSharingState.Revoked ignored -> sharing.revoked();
+            case PlanSharingState.Preview preview -> redemption.showPreview(preview);
+            case PlanSharingState.Failure failure -> sharingFailure(failure.message(), failure.clearPreview());
+            case PlanSharingState.Saved saved -> {
+                redemption.saved();
+                closeRedemption();
+                savedMessage.setText("Saved " + saved.name() + ".");
+                refreshAfterCopy(saved.id());
+            }
+        }
     }
 
     private void render(PlansState state) {
+        retry.setVisible(loadingPlans && state.getError() != null);
         shownPlans = state.getPlans();
 
         listModel.clear();
@@ -300,12 +398,17 @@ public class PlansView extends JPanel {
         planList.setEnabled(!busy);
         newPlan.setEnabled(!busy);
         buildWithAi.setEnabled(!busy);
-        refresh.setEnabled(!busy);
+        retry.setEnabled(!busy);
+        addFromCode.setEnabled(!busy);
+        if (!busy) {
+            loadingPlans = false;
+        }
         if (aiPlan != null) {
             aiPlan.setBusy(busy);
         }
         if (sharing != null) {
             sharing.setBusy(busy);
+            redemption.setBusy(busy);
         }
 
         if (busy) {

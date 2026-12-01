@@ -68,6 +68,16 @@ final class SupabasePlanSharingDaoTest {
     }
 
     @Test
+    void readsStatusWithTheOwnerToken() throws Exception {
+        server.enqueue(200, """
+                {"status":"active","expires_at":"%s"}
+                """.formatted(EXPIRY_JSON));
+        assertEquals(EXPIRY, dao.status(OWNER.getUserID(), PLAN_ID).expiresAt());
+        assertEquals(PLAN_ID.toString(), expectCall("get_workout_plan_share_status", "owner.token")
+                .get("plan_id").getAsString());
+    }
+
+    @Test
     void previewsAndCopiesWithTheRecipientToken() throws Exception {
         signIn(RECIPIENT, "recipient.token");
         server.enqueue(200, """

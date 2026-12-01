@@ -31,13 +31,15 @@ final class PlanSharingInteractorTest {
 
     @Test
     void forwardsPlanActionsWithTheInitiatingAccount() throws Exception {
+        sharing.status(new GetShareStatusInputData(PLAN_ID));
+        assertEquals(new PlanSharingGateway.ShareStatus(EXPIRY), presenter.output);
         sharing.generate(new GenerateShareCodeInputData(PLAN_ID));
         assertEquals(new PlanSharingGateway.GeneratedCode(CODE, EXPIRY), presenter.output);
         sharing.revoke(new RevokeShareCodeInputData(PLAN_ID));
 
         assertEquals("revoked", presenter.output);
         final List<UUID> ownerRequest = List.of(VIEWER.getUserID(), PLAN_ID);
-        assertEquals(List.of(ownerRequest, ownerRequest), gateway.requests);
+        assertEquals(List.of(ownerRequest, ownerRequest, ownerRequest), gateway.requests);
     }
 
     @Test
@@ -59,6 +61,7 @@ final class PlanSharingInteractorTest {
     void requiresSignInForEveryOperationBeforeTouchingTheGateway() {
         final var signedOut = new PlanSharingInteractor(gateway, Optional::empty, presenter);
         final List<Runnable> actions = List.of(
+                () -> signedOut.status(new GetShareStatusInputData(PLAN_ID)),
                 () -> signedOut.generate(new GenerateShareCodeInputData(PLAN_ID)),
                 () -> signedOut.revoke(new RevokeShareCodeInputData(PLAN_ID)),
                 () -> signedOut.preview(new PreviewSharedPlanInputData(CODE)),
@@ -109,6 +112,16 @@ final class PlanSharingInteractorTest {
         private Object output;
 
         @Override
+        public void statusFailed(PlanSharingException.Reason reason) {
+            output = reason;
+        }
+
+        @Override
+        public void showStatus(PlanSharingGateway.ShareStatus status) {
+            output = status;
+        }
+
+        @Override
         public void showGenerated(PlanSharingGateway.GeneratedCode code) {
             output = code;
         }
@@ -136,6 +149,12 @@ final class PlanSharingInteractorTest {
 
     private static final class RecordingGateway implements PlanSharingGateway {
         private final List<List<Object>> requests = new ArrayList<>();
+
+        @Override
+        public ShareStatus status(UUID viewer, UUID planId) {
+            requests.add(List.of(viewer, planId));
+            return new ShareStatus(EXPIRY);
+        }
 
         @Override
         public GeneratedCode generate(UUID viewer, UUID planId) {
