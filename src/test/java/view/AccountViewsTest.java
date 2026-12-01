@@ -132,7 +132,9 @@ class AccountViewsTest {
 
         await(logIn::isVisible);
         await(() -> status(logIn).equals("You’re signed out."));
-        onEdt(() -> assertEquals("", label(home, "Signed in as").getText()));
+
+        // Home was left while its own load was still out, so it catches up once that load ends (PageCalls)
+        await(() -> label(home, "Signed in as").getText().isEmpty());
     }
 
     @Test
@@ -159,8 +161,7 @@ class AccountViewsTest {
         onEdt(() -> {
             logIn = new LogInView(logInViewModel, new LogInController(logInUseCase), viewManagerModel);
             register = new RegisterView(registerViewModel, new RegisterController(registerUseCase), viewManagerModel);
-            home = new HomeView(homeViewModel, new LogOutController(logOutPresenter::prepareSuccessView),
-                    new LoadHomeController(() -> { }), viewManagerModel,
+            home = new HomeView(homeViewModel, new LoadHomeController(() -> { }), viewManagerModel,
                     new PageResponses(() -> 0L, (generation, request) -> request.run()));
             views = new ViewManager(viewManagerModel);
             views.addView(LogInViewModel.VIEW_NAME, logIn);

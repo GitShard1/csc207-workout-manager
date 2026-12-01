@@ -12,7 +12,6 @@ import interface_adapter.home.HomeState;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.home.LoadHomeController;
 import interface_adapter.home.LoadHomePresenter;
-import interface_adapter.logout.LogOutController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.load_home.LoadHomeInteractor;
@@ -61,7 +60,7 @@ class HomeViewTest {
             final PageResponses responses = new PageResponses(() -> 0L, (generation, request) -> request.run());
             final LoadHomeController loadHome = new LoadHomeController(new LoadHomeInteractor(workoutStore,
                     () -> Optional.of(SAM), new LoadHomePresenter(homeViewModel, responses::publish), TODAY));
-            home = new HomeView(homeViewModel, new LogOutController(() -> { }), loadHome, viewManager, responses);
+            home = new HomeView(homeViewModel, loadHome, viewManager, responses);
 
             final ViewManager views = new ViewManager(viewManager);
             views.addView("Log In", new JPanel());

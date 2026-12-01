@@ -71,7 +71,7 @@ class FollowingViewTest {
                 currentUser.set(null);
                 viewManager.setState(LogInViewModel.VIEW_NAME);
             });
-            home = new HomeView(homeModel, logOut, new LoadHomeController(() -> { }), viewManager,
+            home = new HomeView(homeModel, new LoadHomeController(() -> { }), viewManager,
                     new PageResponses(() -> 0L, (generation, request) -> request.run()));
             settings = new SettingsView(new SettingsViewModel(), new ChangePasswordController(request -> { }), logOut);
             homeModel.showSignedIn(AccountProfile.from(SAM));
