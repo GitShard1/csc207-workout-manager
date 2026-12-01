@@ -4,6 +4,7 @@ import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.exercise_progress.ExerciseProgressController;
 import interface_adapter.exercise_progress.ExerciseProgressState;
+import interface_adapter.exercise_progress.ExerciseProgressState.Point;
 import interface_adapter.exercise_progress.ExerciseProgressState.Series;
 import interface_adapter.exercise_progress.ExerciseProgressState.Status;
 import interface_adapter.exercise_progress.ExerciseProgressViewModel;
@@ -13,8 +14,12 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.AbstractTableModel;
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.util.List;
 
@@ -28,6 +33,7 @@ public final class ExerciseProgressView extends JPanel {
     private final JButton refresh = new JButton("Refresh");
     private final JLabel status = new JLabel(" ");
     private final ExerciseProgressChart chart = new ExerciseProgressChart();
+    private final DailyWeights weights = new DailyWeights();
     private String selectedExerciseId;
 
     public ExerciseProgressView(ExerciseProgressViewModel viewModel, ExerciseProgressController controller,
@@ -47,7 +53,13 @@ public final class ExerciseProgressView extends JPanel {
         status.setName("Exercise progress status");
         add(controls, BorderLayout.NORTH);
         add(chart, BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
+        final JTable table = new JTable(weights);
+        table.getAccessibleContext().setAccessibleName("Daily heaviest sets");
+        table.setPreferredScrollableViewportSize(new Dimension(400, 4 * table.getRowHeight()));
+        final JPanel details = new JPanel(new BorderLayout(0, 4));
+        details.add(new JScrollPane(table), BorderLayout.CENTER);
+        details.add(status, BorderLayout.SOUTH);
+        add(details, BorderLayout.SOUTH);
 
         exercise.addActionListener(event -> showSelectedExercise());
         refresh.addActionListener(event -> load());
@@ -105,6 +117,34 @@ public final class ExerciseProgressView extends JPanel {
 
     private void showSelectedExercise() {
         final Series selected = (Series) exercise.getSelectedItem();
-        chart.showSeries(selected == null ? List.of() : selected.points());
+        final List<Point> points = selected == null ? List.of() : selected.points();
+        chart.showSeries(points);
+        weights.points = points;
+        weights.fireTableDataChanged();
+    }
+
+    private static final class DailyWeights extends AbstractTableModel {
+        private List<Point> points = List.of();
+
+        @Override
+        public int getRowCount() {
+            return points.size();
+        }
+
+        @Override
+        public int getColumnCount() {
+            return 2;
+        }
+
+        @Override
+        public String getColumnName(int column) {
+            return column == 0 ? "Workout date" : "Heaviest set (kg)";
+        }
+
+        @Override
+        public Object getValueAt(int row, int column) {
+            final Point point = points.get(row);
+            return column == 0 ? point.date() : point.kilograms();
+        }
     }
 }

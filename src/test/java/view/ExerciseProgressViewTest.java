@@ -20,6 +20,7 @@ import use_case.workout_common.WorkoutStorageUnavailableException;
 import javax.accessibility.AccessibleContext;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import java.time.LocalDate;
@@ -84,7 +85,11 @@ class ExerciseProgressViewTest {
         onEdt(() -> {
             assertEquals(BENCH_PRESS.getName(), picker().getSelectedItem().toString());
             assertTrue(chartDescription().endsWith("55.0 kg."));
+            final JTable table = find(view, JTable.class, component -> true);
+            assertEquals(55.0, table.getValueAt(0, 1));
+            assertFalse(table.isCellEditable(0, 1));
             picker().setSelectedIndex(1);
+            assertEquals(80.0, table.getValueAt(0, 1));
             assertEquals(SQUAT.getName(), picker().getSelectedItem().toString());
             assertTrue(chartDescription().endsWith("80.0 kg."));
         });
@@ -108,6 +113,11 @@ class ExerciseProgressViewTest {
         onEdt(() -> {
             assertEquals(renamedSquat.getName(), picker().getSelectedItem().toString());
             assertTrue(chartDescription().endsWith("85.0 kg."));
+            final JTable table = find(view, JTable.class, component -> true);
+            assertEquals(DATE, table.getValueAt(0, 0));
+            assertEquals(82.5, table.getValueAt(0, 1));
+            assertEquals(DATE.plusDays(1), table.getValueAt(1, 0));
+            assertEquals(85.0, table.getValueAt(1, 1));
         });
         assertEquals(List.of(USER.getUserID(), USER.getUserID()), historyReads);
     }
@@ -178,6 +188,7 @@ class ExerciseProgressViewTest {
 
         onEdt(() -> {
             signOut();
+            assertEquals(0, find(view, JTable.class, component -> true).getRowCount());
             assertEquals(0, picker().getItemCount());
             assertEquals("", chartDescription());
         });

@@ -20,6 +20,14 @@ class ExerciseProgressChartTest {
     private static final int HEIGHT = 290;
 
     @Test
+    void roundsBoundsButPreservesFractionalPositions() {
+        final var axis = ExerciseProgressChart.WeightAxis.covering(52.5, 70);
+        assertEquals(List.of("50", "55", "60", "65", "70"), java.util.stream.IntStream
+                .rangeClosed(0, axis.intervals()).mapToObj(axis::label).toList());
+        assertEquals(0.125, axis.fraction(java.math.BigDecimal.valueOf(52.5)));
+    }
+
+    @Test
     void emptySeriesHasNoMarks() throws Exception {
         assertTrue(markerCenters(render(List.of(), WIDTH, HEIGHT)).isEmpty());
     }
