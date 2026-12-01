@@ -102,7 +102,7 @@ As a beginner, I want to describe my goals in my own words and get a starting pl
 
 ### Log Out
 
-**Actor:** Signed-in user. **Precondition:** Home is open. **Trigger:** The user selects Log Out.
+**Actor:** Signed-in user. **Precondition:** Settings is open. **Trigger:** The user selects Log Out.
 
 **Success outcome:** The user is signed out and sees Log In.
 
