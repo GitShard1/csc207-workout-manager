@@ -10,6 +10,9 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 
 public final class RegisterView extends AccountForm {
+    static final String SUBTITLE = "Create an account to start tracking your workouts.";
+    static final String BACK_TO_LOG_IN = "Log in";
+
     private final RegisterController controller;
     private final JTextField email;
     private final JTextField username;
@@ -18,14 +21,15 @@ public final class RegisterView extends AccountForm {
     private final JPasswordField confirmation;
 
     public RegisterView(RegisterViewModel viewModel, RegisterController controller, ViewManagerModel viewManager) {
-        super("Register");
+        super(LogInView.TITLE, SUBTITLE);
         this.controller = controller;
         email = addTextField("Email", 'E');
         username = addTextField("Username", 'U');
         displayName = addTextField("Display name", 'D');
         password = addPasswordField("Password", 'P');
         confirmation = addPasswordField("Confirm password", 'C');
-        addActions("Register", "Back to Log In", () -> viewManager.setState(LogInViewModel.VIEW_NAME));
+        addActions("Register", "Already have an account?", BACK_TO_LOG_IN,
+                () -> viewManager.setState(LogInViewModel.VIEW_NAME));
         viewModel.addPropertyChangeListener(event ->
                 SwingThreads.onEdt(() -> render((RegisterState) event.getNewValue())));
     }

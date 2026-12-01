@@ -27,6 +27,7 @@ import java.awt.Container;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
 import static view.SwingTestSupport.button;
@@ -78,7 +79,7 @@ class AccountViewsTest {
             assertEquals("sam_1", field(register, "Username").getText());
             assertEquals("", field(register, "Password").getText());
             assertEquals("", field(register, "Confirm password").getText());
-            button(register, "Back to Log In").doClick(0);
+            button(register, RegisterView.BACK_TO_LOG_IN).doClick(0);
             assertTrue(logIn.isVisible());
         });
     }
@@ -123,7 +124,7 @@ class AccountViewsTest {
         onEdt(() -> {
             field(logIn, "Email").setText("sam@example.test");
             field(logIn, "Password").setText("long enough");
-            button(logIn, "Log In").doClick(0);
+            button(logIn, LogInView.SUBMIT).doClick(0);
         });
 
         await(home::isVisible);
@@ -148,14 +149,18 @@ class AccountViewsTest {
         onEdt(() -> {
             field(logIn, "Email").setText("sam@example.test");
             field(logIn, "Password").setText("long enough");
-            button(logIn, "Log In").doClick(0);
+            button(logIn, LogInView.SUBMIT).doClick(0);
         });
 
-        await(() -> button(logIn, "Log In").isEnabled());
+        await(() -> button(logIn, LogInView.SUBMIT).isEnabled());
 
         onEdt(() -> {
             assertTrue(logIn.isVisible());
             assertTrue(status(logIn).startsWith("Error: "));
+            // Errors stand out from the card's normal text
+            assertNotEquals(logIn.getForeground(),
+                    find(logIn, JTextArea.class, area -> "Form status".equals(area.getName())).getForeground());
+            assertEquals(LogInView.TITLE, label(logIn, "Form title").getText());
         });
     }
 
