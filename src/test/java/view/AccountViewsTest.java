@@ -79,7 +79,7 @@ class AccountViewsTest {
             assertEquals("sam_1", field(register, "Username").getText());
             assertEquals("", field(register, "Password").getText());
             assertEquals("", field(register, "Confirm password").getText());
-            button(register, "Back to Log In").doClick(0);
+            button(register, RegisterView.BACK_TO_LOG_IN).doClick(0);
             assertTrue(logIn.isVisible());
         });
     }
