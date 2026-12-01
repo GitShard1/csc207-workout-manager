@@ -53,6 +53,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
 import static view.SwingTestSupport.button;
@@ -215,6 +216,25 @@ class WorkoutPlansViewTest {
             assertEquals(2, gateway.requests.size());
             assertEquals(gateway.requests.getFirst(), gateway.requests.getLast());
             assertEquals(1, gateway.copies.size());
+        });
+    }
+
+    @Test
+    void signingInAgainStartsANewCopyEvenForTheSameRecipientAndCode() throws Exception {
+        switchToRecipient();
+        preview();
+        gateway.loseResponse = true;
+        onEdt(() -> action("Save copy").doClick(0));
+        await(() -> status().contains("Please try again.") && action("Save copy").isEnabled());
+
+        switchToRecipient();
+        preview();
+        onEdt(() -> action("Save copy").doClick(0));
+        await(() -> status().startsWith("Saved ") && action("Refresh plans").isEnabled());
+        onEdt(() -> {
+            assertEquals(2, gateway.requests.size());
+            assertNotEquals(gateway.requests.getFirst(), gateway.requests.getLast());
+            assertEquals(2, list().getModel().getSize());
         });
     }
 

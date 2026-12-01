@@ -25,8 +25,9 @@ final class PlanSharingInteractorTest {
     private static final Instant EXPIRY = Instant.parse("2026-12-01T00:00:00Z");
     private final RecordingGateway gateway = new RecordingGateway();
     private final RecordingPresenter presenter = new RecordingPresenter();
-    private final PlanSharingInteractor sharing = new PlanSharingInteractor(gateway, () -> Optional.of(VIEWER),
-            presenter);
+    private User signedIn = VIEWER;
+    private final PlanSharingInteractor sharing = new PlanSharingInteractor(
+            gateway, () -> Optional.ofNullable(signedIn), presenter);
 
     @Test
     void forwardsPlanActionsWithTheInitiatingAccount() throws Exception {
@@ -69,6 +70,20 @@ final class PlanSharingInteractorTest {
             assertEquals(SIGN_IN_REQUIRED, presenter.output);
         }
         assertTrue(gateway.requests.isEmpty());
+    }
+
+    @Test
+    void resolvesTheCurrentAccountAgainAfterSignOutAndSignIn() {
+        final var preview = new PreviewSharedPlanInputData(CODE);
+        sharing.preview(preview);
+        signedIn = null;
+        sharing.preview(preview);
+        assertEquals(SIGN_IN_REQUIRED, presenter.output);
+
+        signedIn = new User(UUID.randomUUID(), "casey_1", "Casey");
+        sharing.preview(preview);
+        assertEquals(List.of(List.of(VIEWER.getUserID(), CODE), List.of(signedIn.getUserID(), CODE)),
+                gateway.requests);
     }
 
     @Test
