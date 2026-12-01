@@ -31,6 +31,7 @@ final class PageCalls {
               Runnable onShow, Runnable onLeave, Runnable dropStaleResults) {
         this.showBusy = showBusy;
         this.dropStaleResults = dropStaleResults;
+        showing = viewName.equals(viewManagerModel.getState());
 
         viewManagerModel.addPropertyChangeListener(event -> SwingThreads.onEdt(() -> {
             if (viewName.equals(event.getNewValue())) {

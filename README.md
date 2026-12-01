@@ -259,7 +259,36 @@ A new personal record is a heavier weight than the user has lifted for that exer
 
 ### Review Workout History and Personal Records
 
-The user views their past workouts, newest first, and opens one to see its sets. Their profile shows total workouts and their heaviest lift for each exercise.
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Workout History.
+
+**Success outcome:** The user sees their past workouts, newest first, the sets of the one they pick, and their best lift for each exercise. Nothing in the system changes.
+
+1. The system loads the user's saved workouts.
+2. The system lists each workout's date and plan name, newest first.
+3. The system shows the user's total number of workouts and their heaviest weight for each exercise they have logged.
+4. The user picks a workout. The system shows each exercise in it with the weight and reps of every completed set.
+
+**Extensions:**
+- At step 1, if the user has no workouts, the list is empty, the total is 0 and the system suggests starting one from Workout Plans.
+- At step 3, an exercise with no completed sets has no best lift. Bodyweight sets logged at 0 kg count as 0 kg.
+- At step 1, if workouts can't be reached, the system says so and the user can open the page again to retry.
+
+### View Exercise Progress
+
+**User story:** 6.
+
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Progress History.
+
+**Success outcome:** The user can see the heaviest completed set, in kilograms, for each day they logged their selected exercise.
+
+1. The system loads the user's saved workouts and lists the exercises they have logged.
+2. The system shows the first exercise's progress. The user can select another exercise.
+3. The chart shows one point per logged date for the selected exercise, at the weight of that day's heaviest completed set.
+
+**Extensions**
+
+- At step 1, if the user has no completed sets, the system explains how to start seeing progress.
+- At step 1, if history cannot be loaded, the system explains the failure and lets the user retry.
 
 ### Follow an Account
 
@@ -309,7 +338,7 @@ The code points to the latest saved plan. If it changes during preview, look it 
 
 | Team Member | MVP Use Case |
 |-------------|--------------|
-| Jirat | Change Password (User Settings), List Workout Plans, Dashboard |
+| Jirat | Change Password (User Settings), List Workout Plans, Dashboard, Review Workout History and Personal Records |
 | Demeng | Register an Account, Log In, Log Out, Build a Workout Plan with AI (stretch) |
 | Eric | Follow Accounts |
 | David | Find an Exercise |
@@ -480,6 +509,7 @@ In an IDE, add `OPENAI_API_KEY` to the run configuration's environment variables
 2. Open **Workout Plans**, choose **New plan**, name it, and choose **Add exercise...**. Search, select an exercise and choose **Add to plan**. It joins the plan at 3 sets of 10 reps, which you can change in the table. Choose **Done**, then **Save plan**.
 3. Select the plan and choose **Start workout**. Enter the weight and reps for a few sets and tick them done, then choose **Finish & save** to see the summary.
 4. Start the same plan again. Each set now shows what you did last time.
+5. Open **Workout History** to see your total workouts and best lifts, and select the workout to see the sets you logged.
 
 ### Following demo
 
@@ -510,3 +540,14 @@ In an IDE, add `OPENAI_API_KEY` to the run configuration's environment variables
 - Interactors that need the signed-in user depend on `use_case.account.CurrentUserDataAccessInterface`, which `InMemorySessionStore` implements.
 - Supabase DAOs send the session token as the bearer token so row-level security applies. Following uses `InMemorySessionStore.accessTokenFor(viewerId)` to bind each request to the account the interactor checked.
 - A new screen gets a view model extending `interface_adapter.ViewModel` and is registered with `ViewManager.addView`. Presenters open it by setting `ViewManagerModel`'s state to its view name.
+
+### Exercise progress integration
+
+The signed-in **Progress History** sidebar entry opens the exercise picker and progress chart.
+[`WorkoutManagerApp`](src/main/java/app/WorkoutManagerApp.java) gives the interactor the current session and
+the shared `SupabaseWorkoutDao` through the use case's read-only history interface. The view uses `PageCalls` and
+`PageResponses` to publish results on the Swing event thread only for the current page visit and sign-in.
+
+For the persistence demo, log the same exercise on two dates, including two sessions on one date. Confirm that the
+chart shows the heaviest set per date after signing out and signing back in. Sign in as another user and verify that
+the first user's points are absent.

@@ -21,6 +21,9 @@ import interface_adapter.ViewManagerModel;
 import interface_adapter.build_ai_plan.BuildAiPlanController;
 import interface_adapter.build_ai_plan.BuildAiPlanPresenter;
 import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
+import interface_adapter.exercise_progress.ExerciseProgressController;
+import interface_adapter.exercise_progress.ExerciseProgressPresenter;
+import interface_adapter.exercise_progress.ExerciseProgressViewModel;
 import interface_adapter.following.FollowingController;
 import interface_adapter.following.FollowingPresenter;
 import interface_adapter.following.FollowingViewModel;
@@ -62,6 +65,9 @@ import interface_adapter.search_exercises.SearchExercisesViewModel;
 import interface_adapter.settings.ChangePasswordController;
 import interface_adapter.settings.ChangePasswordPresenter;
 import interface_adapter.settings.SettingsViewModel;
+import interface_adapter.workout_history.ViewWorkoutHistoryController;
+import interface_adapter.workout_history.ViewWorkoutHistoryPresenter;
+import interface_adapter.workout_history.WorkoutHistoryViewModel;
 import interface_adapter.workout_summary.WorkoutSummaryViewModel;
 import use_case.build_ai_plan.BuildAiPlanInteractor;
 import use_case.change_password.ChangePasswordInteractor;
@@ -82,17 +88,20 @@ import use_case.search_exercises.ExerciseSearchDataAccessInterface;
 import use_case.search_exercises.SearchExercisesInteractor;
 import use_case.start_workout.StartWorkoutInteractor;
 import use_case.unfollow_account.UnfollowAccountInteractor;
+import use_case.view_exercise_progress.ViewExerciseProgressInteractor;
+import use_case.view_workout_history.ViewWorkoutHistoryInteractor;
 import view.ExerciseLibraryView;
+import view.ExerciseProgressView;
 import view.FollowingView;
 import view.HomeView;
 import view.LogInView;
 import view.LogWorkoutView;
-import view.PlaceholderView;
 import view.PlanEditorView;
 import view.PlansView;
 import view.RegisterView;
 import view.SettingsView;
 import view.ViewManager;
+import view.WorkoutHistoryView;
 import view.WorkoutSummaryView;
 
 import javax.swing.JFrame;
@@ -210,7 +219,16 @@ public final class WorkoutManagerApp {
                 library.search(), new SearchExercisesPresenter(libraryModel, responses::publish)));
         views.addSignedInView(SearchExercisesViewModel.VIEW_NAME, SearchExercisesViewModel.TITLE,
                 new ExerciseLibraryView(libraryModel, searchLibrary, viewManagerModel, responses));
-        views.addSignedInView("Progress History", "Progress History", new PlaceholderView("Progress History"));
+        addExerciseProgressView(session, workouts, responses, viewManagerModel, views);
+
+        // Workout History (#9): same workout store as the Dashboard, so one DAO for both
+        final WorkoutHistoryViewModel historyModel = new WorkoutHistoryViewModel();
+        final ViewWorkoutHistoryController viewHistory = new ViewWorkoutHistoryController(
+                new ViewWorkoutHistoryInteractor(workouts, session,
+                        new ViewWorkoutHistoryPresenter(historyModel, responses::publish)));
+        views.addSignedInView(WorkoutHistoryViewModel.VIEW_NAME, WorkoutHistoryViewModel.TITLE,
+                new WorkoutHistoryView(historyModel, viewHistory, viewManagerModel, responses));
+
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
         views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE,
@@ -275,5 +293,16 @@ public final class WorkoutManagerApp {
                 new LogWorkoutView(workoutModel, finishWorkout, navigation));
         views.addSignedInDetailView(WorkoutSummaryViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
                 new WorkoutSummaryView(summaryModel, navigation));
+    }
+
+    private static void addExerciseProgressView(InMemorySessionStore session, SupabaseWorkoutDao workouts,
+                                                PageResponses responses, ViewManagerModel navigation,
+                                                ViewManager views) {
+        final ExerciseProgressViewModel model = new ExerciseProgressViewModel();
+        final ExerciseProgressPresenter presenter = new ExerciseProgressPresenter(model, responses::publish);
+        final ExerciseProgressController controller = new ExerciseProgressController(
+                new ViewExerciseProgressInteractor(session, workouts, presenter));
+        views.addSignedInView(ExerciseProgressViewModel.VIEW_NAME, ExerciseProgressViewModel.TITLE,
+                new ExerciseProgressView(model, controller, navigation, responses));
     }
 }

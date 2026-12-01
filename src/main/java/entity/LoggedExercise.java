@@ -26,4 +26,14 @@ public class LoggedExercise {
     public Exercise getExercise() { return exercise; }
     /** Returns the completed sets in order; the list cannot be modified. */
     public List<ExerciseSet> getCompletedSets() { return completedSets; }
+
+    /** Heaviest weight over the completed sets, or -1 when there are none (so 0 kg bodyweight still counts). */
+    public double getHeaviestWeight() {
+        double heaviest = -1;
+        for (ExerciseSet set : completedSets) {
+            heaviest = Math.max(heaviest, set.getWeight());
+        }
+
+        return heaviest;
+    }
 }

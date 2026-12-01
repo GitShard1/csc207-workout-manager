@@ -84,3 +84,16 @@ Record the tested commit, migration IDs, JDK and database versions, checks run, 
 - `OpenAiPlanGeneratorTest` uses the loopback server. It checks that the request carries only the goals and exercises, with `store: false` and a schema limited to the given IDs and bounds, and how refusals, off-topic answers, incomplete answers, malformed text, HTTP errors, timeouts and a missing key are reported. No real OpenAI request is sent.
 - `CuratedExerciseLibraryTest` checks the bundled set: 20 to 30 unique exercises, every body part, the common equipment, and full WorkoutX metadata for each.
 - `BuildAiPlanViewTest` drives Workout Plans, the Build with AI dialog and the plan editor with the real interactor and curated exercises. It checks the draft, saving it through Create Plan, a failure keeping the description, the character count and OpenAI notice, and that leaving the page forgets the description.
+
+## View Exercise Progress
+
+- `ViewExerciseProgressInteractorTest` uses the shared workout fixtures and an in-memory reader. It checks the signed-in owner, storage failure, empty history, exercise identity, daily maxima, ordering, and zero-weight sets.
+- `ExerciseProgressAdaptersTest` checks that the controller triggers a history load and the presenter publishes the chart data, labels, and errors.
+- `ExerciseProgressViewTest` opens the real Swing card from the sidebar and runs the real use case. It checks selection across refresh, retry, and sign-out. Latch-controlled tests check that late results are discarded after leaving the page or switching accounts.
+- `ExerciseProgressChartTest` paints off-screen and checks marker placement for a single date, a flat series, and uneven calendar spacing.
+
+Run the graph suite with JDK 25 using the following command (use `./mvnw.cmd` on Windows).
+
+```sh
+./mvnw -Dtest=ViewExerciseProgressInteractorTest,ExerciseProgressAdaptersTest,ExerciseProgressViewTest,ExerciseProgressChartTest test
+```
