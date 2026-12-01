@@ -261,6 +261,7 @@ public class LogWorkoutView extends JPanel {
     /**
      * Edits a weight or reps cell. Text that isn't a number is refused, as the table's own editor does, and the
      * status line says why instead of leaving only a red border. A blank cell is allowed (the set isn't done yet).
+     * Cancelling the edit (Escape) clears that message.
      */
     private final class NumberCellEditor extends DefaultCellEditor {
         private final Function<String, Object> parse;
@@ -291,10 +292,21 @@ public class LogWorkoutView extends JPanel {
                 status.setText(NOT_NUMBERS);
                 return false;
             }
+            clearNotNumbers();
+            return super.stopCellEditing();
+        }
+
+        @Override
+        public void cancelCellEditing() {
+            // The cell goes back to its old value, so there's nothing left to fix
+            clearNotNumbers();
+            super.cancelCellEditing();
+        }
+
+        private void clearNotNumbers() {
             if (NOT_NUMBERS.equals(status.getText())) {
                 status.setText(DEFAULT_STATUS);
             }
-            return super.stopCellEditing();
         }
 
         @Override
