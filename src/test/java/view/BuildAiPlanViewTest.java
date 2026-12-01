@@ -17,6 +17,8 @@ import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plans.ListPlansController;
 import interface_adapter.plans.ListPlansPresenter;
 import interface_adapter.plans.PlansViewModel;
+import interface_adapter.search_exercises.SearchExercisesController;
+import interface_adapter.search_exercises.SearchExercisesViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.account.AuthSession;
@@ -93,7 +95,8 @@ class BuildAiPlanViewTest {
                 }
             };
             editor = new PlanEditorView(editorModel, new CreatePlanController(input -> created = input),
-                    new EditPlanController(input -> { }), navigation, responses);
+                    new EditPlanController(input -> { }), navigation, responses,
+                    new SearchExercisesViewModel(), new SearchExercisesController(input -> { }));
 
             final ViewManager views = new ViewManager(navigation);
             views.addView("log in", new JPanel());
