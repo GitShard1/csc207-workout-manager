@@ -10,7 +10,9 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.text.DecimalFormat;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -74,34 +76,28 @@ final class ExerciseProgressChart extends JPanel {
             min = Math.min(min, point.kilograms());
             max = Math.max(max, point.kilograms());
         }
-        // A flat series still needs a vertical range. Keep the lower bound at or above zero.
-        if (max - min < 1) {
-            final double margin = Math.max(1, max * 0.05);
-            min = Math.max(0, min - margin);
-            max = Math.min(Double.MAX_VALUE, max + margin);
-        }
+        final WeightAxis axis = WeightAxis.covering(min, max);
 
         final int dateWidth = Math.max(text.stringWidth(DATE_LABEL.format(first)),
                 text.stringWidth(DATE_LABEL.format(last)));
         int weightWidth = 0;
-        for (int index = 0; index <= WEIGHT_INTERVALS; index++) {
-            weightWidth = Math.max(weightWidth, text.stringWidth(formatWeight(tickWeight(min, max, index))));
+        for (int index = 0; index <= axis.intervals(); index++) {
+            weightWidth = Math.max(weightWidth, text.stringWidth(axis.label(index)));
         }
         final int left = PADDING + Math.max(weightWidth + PADDING, dateWidth / 2);
         final int right = getWidth() - PADDING - dateWidth / 2;
         final int top = PADDING + text.getHeight() + MARKER_RADIUS;
         final int bottom = getHeight() - PADDING - 2 * text.getHeight();
-        return new Plot(left, top, right - left, bottom - top, first, days, min, max);
+        return new Plot(left, top, right - left, bottom - top, first, days, axis);
     }
 
     private void drawAxes(Graphics2D canvas, FontMetrics text, Plot plot) {
         canvas.setColor(getForeground());
         canvas.drawString("Heaviest set (kg)", plot.left(), PADDING + text.getAscent());
 
-        for (int index = 0; index <= WEIGHT_INTERVALS; index++) {
-            final double proportion = (double) index / WEIGHT_INTERVALS;
-            final int y = plot.bottom() - (int) Math.round(plot.height() * proportion);
-            final String label = formatWeight(tickWeight(plot.minKg(), plot.maxKg(), index));
+        for (int index = 0; index <= plot.axis().intervals(); index++) {
+            final int y = plot.y(plot.axis().tick(index));
+            final String label = plot.axis().label(index);
             final Color foreground = getForeground();
             canvas.setColor(new Color(foreground.getRed(), foreground.getGreen(), foreground.getBlue(), 45));
             canvas.drawLine(plot.left(), y, plot.right(), y);
@@ -135,27 +131,58 @@ final class ExerciseProgressChart extends JPanel {
         Point previous = null;
         for (Point point : points) {
             final int x = plot.x(ChronoUnit.DAYS.between(plot.firstDate(), point.date()));
-            final int y = plot.y(point.kilograms());
+            final int y = plot.y(BigDecimal.valueOf(point.kilograms()));
             if (previous != null) {
                 canvas.drawLine(plot.x(ChronoUnit.DAYS.between(plot.firstDate(), previous.date())),
-                        plot.y(previous.kilograms()), x, y);
+                        plot.y(BigDecimal.valueOf(previous.kilograms())), x, y);
             }
             canvas.fillOval(x - MARKER_RADIUS, y - MARKER_RADIUS, 2 * MARKER_RADIUS, 2 * MARKER_RADIUS);
             previous = point;
         }
     }
 
-    private static String formatWeight(double kilograms) {
-        final boolean useExponent = kilograms >= 10000 || (kilograms > 0 && kilograms < 0.01);
-        return new DecimalFormat(useExponent ? "0.##E0" : "0.##").format(kilograms);
-    }
+    // Decimal bounds can round outward even at the limits of finite double measurements.
+    record WeightAxis(BigDecimal lower, BigDecimal step, int intervals) {
+        static WeightAxis covering(double minimum, double maximum) {
+            BigDecimal low = BigDecimal.valueOf(minimum);
+            BigDecimal high = BigDecimal.valueOf(maximum);
+            if (minimum == maximum) {
+                final BigDecimal margin = high.multiply(new BigDecimal("0.05")).max(BigDecimal.ONE);
+                low = low.subtract(margin).max(BigDecimal.ZERO);
+                high = high.add(margin);
+            }
+            final BigDecimal target = high.subtract(low).divide(BigDecimal.valueOf(WEIGHT_INTERVALS));
+            final int exponent = target.precision() - target.scale() - 1;
+            final BigDecimal unit = BigDecimal.ONE.scaleByPowerOfTen(exponent);
+            BigDecimal step = unit;
+            for (double factor : new double[]{2, 2.5, 5, 10}) {
+                final BigDecimal candidate = unit.multiply(BigDecimal.valueOf(factor));
+                if (candidate.subtract(target).abs().compareTo(step.subtract(target).abs()) < 0) {
+                    step = candidate;
+                }
+            }
+            final BigDecimal first = low.divide(step, 0, RoundingMode.FLOOR);
+            final BigDecimal last = high.divide(step, 0, RoundingMode.CEILING);
+            return new WeightAxis(first.multiply(step), step, last.subtract(first).intValueExact());
+        }
 
-    private static double tickWeight(double min, double max, int index) {
-        return min + (max - min) * ((double) index / WEIGHT_INTERVALS);
+        BigDecimal tick(int index) {
+            return lower.add(step.multiply(BigDecimal.valueOf(index)));
+        }
+
+        String label(int index) {
+            final BigDecimal weight = tick(index).stripTrailingZeros();
+            return weight.scale() < -3 || weight.scale() > 6 ? weight.toString() : weight.toPlainString();
+        }
+
+        double fraction(BigDecimal weight) {
+            return weight.subtract(lower).divide(step.multiply(BigDecimal.valueOf(intervals)),
+                    MathContext.DECIMAL64).doubleValue();
+        }
     }
 
     private record Plot(int left, int top, int width, int height, LocalDate firstDate, long days,
-                        double minKg, double maxKg) {
+                        WeightAxis axis) {
         int right() {
             return left + width;
         }
@@ -168,8 +195,8 @@ final class ExerciseProgressChart extends JPanel {
             return left + (days == 0 ? width / 2 : (int) Math.round((double) day / days * width));
         }
 
-        int y(double weight) {
-            return bottom() - (int) Math.round((weight - minKg) / (maxKg - minKg) * height);
+        int y(BigDecimal weight) {
+            return bottom() - (int) Math.round(axis.fraction(weight) * height);
         }
     }
 }
