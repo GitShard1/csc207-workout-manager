@@ -11,6 +11,22 @@ values
     ('ba5735f1-0982-417a-a0eb-fafcd0f2de98', 'follow-sql-other-5c8ad@example.test',
         '{"username":"follow_test_other_5c8ad","display_name":"Other Owner"}');
 
+with month_window as (
+    select date_trunc('month', timezone('UTC', now()))::date as month_start
+)
+insert into public.workouts (id, owner_id, plan_id, plan_name, performed_on, exercises)
+select gen_random_uuid(), owner_id, gen_random_uuid(), 'Private plan', performed_on,
+    '[{"exercise_id":"fixture","name":"Exercise","body_part":"Legs","sets":[{"weight":10,"reps":5}]}]'::jsonb
+from month_window
+cross join lateral (
+    values
+        ('f0b69f26-f36f-4b36-9dd5-5c4ec93d9770'::uuid, month_start - 1),
+        ('f0b69f26-f36f-4b36-9dd5-5c4ec93d9770'::uuid, month_start),
+        ('f0b69f26-f36f-4b36-9dd5-5c4ec93d9770'::uuid, month_start + 1),
+        ('f0b69f26-f36f-4b36-9dd5-5c4ec93d9770'::uuid, (month_start + interval '1 month')::date),
+        ('6bed0f17-a7a8-42de-9d8c-8502edfb0410'::uuid, month_start - 1)
+) as fixture(owner_id, performed_on);
+
 set local role authenticated;
 set local request.jwt.claim.sub = '6bed0f17-a7a8-42de-9d8c-8502edfb0410';
 
@@ -31,7 +47,30 @@ begin
         raise exception 'A lookup should match the exact username';
     end if;
 
+    if exists (select 1 from public.list_following_with_activity('UTC')) then
+        raise exception 'A signed-in non-follower should have no access to activity';
+    end if;
+
     insert into public.follows (followed_id) values (target_id);
+
+    if not exists (
+        select 1 from public.list_following_with_activity('UTC')
+        where id = target_id and workouts_this_month = 2
+            and last_workout_date = (date_trunc('month', timezone('UTC', now())) + interval '1 month')::date
+    ) then
+        raise exception 'The current month should include its first day and exclude adjacent months';
+    end if;
+
+    if not exists (
+        select * from public.list_following_with_activity('Unrecognized/Zone') where id = target_id
+        intersect select * from public.list_following_with_activity('UTC') where id = target_id
+    ) then
+        raise exception 'An unrecognized time zone should fall back to UTC';
+    end if;
+
+    if exists (select 1 from public.workouts as workout where workout.owner_id = target_id) then
+        raise exception 'Following should still leave raw workout rows private';
+    end if;
 
     begin
         insert into public.follows (followed_id) values (target_id);
@@ -79,6 +118,14 @@ begin
 
     insert into public.follows (followed_id) values (owner_id);
 
+    if not exists (
+        select 1 from public.list_following_with_activity('UTC')
+        where id = owner_id and workouts_this_month = 0
+            and last_workout_date = date_trunc('month', timezone('UTC', now()))::date - 1
+    ) then
+        raise exception 'A workout last month should still appear as the last workout';
+    end if;
+
     if (select array_agg(id) from public.list_following()) is distinct from array[owner_id] then
         raise exception 'The second account should only get its own bookmark from the list RPC';
     end if;
@@ -121,6 +168,17 @@ begin
         raise exception 'The selected bookmark should be gone and the owner''s other bookmark should remain';
     end if;
 
+    if (select array_agg(id) from public.list_following_with_activity('UTC')) is distinct from array[other_id] then
+        raise exception 'Unfollowing should immediately remove activity access for the selected account';
+    end if;
+
+    if not exists (
+        select 1 from public.list_following_with_activity('UTC')
+        where id = other_id and workouts_this_month = 0 and last_workout_date is null
+    ) then
+        raise exception 'A followed account with no workouts should have a zero count and no last date';
+    end if;
+
     insert into public.follows (followed_id) values (target_id);
     if not exists (select 1 from public.list_following() where id = target_id) then
         raise exception 'The owner should be able to follow the same account again';
@@ -154,6 +212,13 @@ begin
     begin
         perform * from public.list_following();
         raise exception 'The Following list should require sign-in';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    begin
+        perform * from public.list_following_with_activity('UTC');
+        raise exception 'Following activity should require sign-in';
     exception when insufficient_privilege then
         null;
     end;

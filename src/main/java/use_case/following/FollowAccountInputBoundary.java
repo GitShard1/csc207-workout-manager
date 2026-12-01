@@ -1,5 +1,5 @@
 package use_case.following;
 
 public interface FollowAccountInputBoundary {
-    void follow(FollowAccountInputData input);
+    void execute(FollowAccountInputData input);
 }

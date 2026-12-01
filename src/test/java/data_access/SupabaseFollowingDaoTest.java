@@ -9,13 +9,17 @@ import org.junit.jupiter.api.Test;
 import use_case.account.AccountProfile;
 import use_case.account.AuthSession;
 import use_case.change_password.ChangePasswordUserDataAccessInterface.Result;
-import use_case.following.FollowingDataAccessInterface.RequestFailed;
-import use_case.following.FollowingDataAccessInterface.SaveResult;
+import use_case.following.FollowingAccountSummary;
+import use_case.following.FollowingRequestFailed;
+import use_case.following.FollowAccountDataAccessInterface.SaveResult;
 import use_case.unfollow_account.UnfollowAccountDataAccessInterface.DeleteFailed;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 
@@ -35,6 +39,13 @@ final class SupabaseFollowingDaoTest {
     private static final String TARGET_ROW = """
             [{"id":"%s","username":"target","display_name":"Target"}]
             """.formatted(TARGET_ID);
+
+    private static final String LIST_PATH = "/rest/v1/rpc/list_following_with_activity";
+    private static final String LIST_BODY = "{\"viewer_time_zone\":\"" + ZoneId.systemDefault().getId() + "\"}";
+    private static final String TARGET_SUMMARY = TARGET_ROW.replace("}]",
+            ",\"workouts_this_month\":2,\"last_workout_date\":\"2026-11-28\"}]");
+    private static final FollowingAccountSummary SUMMARY = new FollowingAccountSummary(AccountProfile.from(TARGET),
+            2, Optional.of(LocalDate.of(2026, 11, 28)));
 
     private final InMemorySessionStore sessions = new InMemorySessionStore();
     private LoopbackSupabase server;
@@ -68,31 +79,41 @@ final class SupabaseFollowingDaoTest {
         server.enqueue(200, "[]");
         assertTrue(dao.findByUsername(OWNER_ID, "missing").isEmpty());
         server.enqueue(200, "[{}]");
-        assertThrows(RequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
+        assertThrows(FollowingRequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
         server.enqueue(503, "[]");
-        assertThrows(RequestFailed.class, () -> dao.list(OWNER_ID));
+        assertThrows(FollowingRequestFailed.class, () -> dao.list(OWNER_ID));
     }
 
     @Test
     void refusesUnexpectedLookupResults() {
         server.enqueue(200, TARGET_ROW.replace("target", "a_different_username"));
-        assertThrows(RequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
+        assertThrows(FollowingRequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
         final var rows = JsonParser.parseString(TARGET_ROW).getAsJsonArray();
         rows.add(rows.get(0));
         server.enqueue(200, rows.toString());
-        assertThrows(RequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
+        assertThrows(FollowingRequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
     }
 
     @Test
     void refusesTheListWhenAnyProfileIsMalformed() {
         for (String malformed : List.of(
                 "{broken", "{}",
-                TARGET_ROW.replace(TARGET_ID.toString(), "invalid-id"),
-                TARGET_ROW.replace("\"target\"", "\"INVALID\""),
-                TARGET_ROW.replace("\"Target\"", "\" \""))) {
+                TARGET_SUMMARY.replace(TARGET_ID.toString(), "invalid-id"),
+                TARGET_SUMMARY.replace("\"target\"", "\"INVALID\""),
+                TARGET_SUMMARY.replace("\"Target\"", "\" \""),
+                TARGET_SUMMARY.replace("2026-11-28", "2026-11-31"),
+                TARGET_SUMMARY.replace(":2", ":-1"),
+                TARGET_SUMMARY.replace(":2", ":2.5"), TARGET_ROW)) {
             server.enqueue(200, malformed);
-            assertThrows(RequestFailed.class, () -> dao.list(OWNER_ID));
+            assertThrows(FollowingRequestFailed.class, () -> dao.list(OWNER_ID));
         }
+    }
+
+    @Test
+    void readsAnExplicitNullDateForAnAccountWithoutWorkouts() throws Exception {
+        server.enqueue(200, TARGET_SUMMARY.replace(":2", ":0").replace("\"2026-11-28\"", "null"));
+        assertEquals(List.of(new FollowingAccountSummary(AccountProfile.from(TARGET), 0, Optional.empty())),
+                dao.list(OWNER_ID));
     }
 
     @Test
@@ -100,7 +121,7 @@ final class SupabaseFollowingDaoTest {
         final var shortDeadline = new SupabaseFollowingDao(server.client(Duration.ofMillis(500)), sessions);
         server.stallBody(200, "[]");
 
-        assertThrows(RequestFailed.class, () -> shortDeadline.list(OWNER_ID));
+        assertThrows(FollowingRequestFailed.class, () -> shortDeadline.list(OWNER_ID));
     }
 
     @Test
@@ -109,7 +130,7 @@ final class SupabaseFollowingDaoTest {
         Thread.currentThread().interrupt();
 
         try {
-            assertThrows(RequestFailed.class, () -> dao.list(OWNER_ID));
+            assertThrows(FollowingRequestFailed.class, () -> dao.list(OWNER_ID));
             assertTrue(Thread.currentThread().isInterrupted());
         } finally {
             Thread.interrupted();
@@ -120,29 +141,29 @@ final class SupabaseFollowingDaoTest {
     void signedOutOperationsSendNoRequests() throws Exception {
         sessions.endCurrentSession();
 
-        assertThrows(RequestFailed.class, () -> dao.list(OWNER_ID));
-        assertThrows(RequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
-        assertThrows(RequestFailed.class, () -> dao.save(BOOKMARK));
+        assertThrows(FollowingRequestFailed.class, () -> dao.list(OWNER_ID));
+        assertThrows(FollowingRequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
+        assertThrows(FollowingRequestFailed.class, () -> dao.save(BOOKMARK));
         assertThrows(DeleteFailed.class, () -> dao.delete(OWNER_ID, TARGET_ID));
         assertNull(server.unexpectedCall());
     }
 
     @Test
     void listsAsTheCurrentAccountAndRefusesRequestsForAnOldAccount() throws Exception {
-        server.enqueue(200, TARGET_ROW);
-        assertEquals(List.of(AccountProfile.from(TARGET)), dao.list(OWNER_ID));
-        assertRequest("POST", "/rest/v1/rpc/list_following", "owner.token", "{}");
+        server.enqueue(200, TARGET_SUMMARY);
+        assertEquals(List.of(SUMMARY), dao.list(OWNER_ID));
+        assertRequest("POST", LIST_PATH, "owner.token", LIST_BODY);
 
         sessions.endCurrentSession();
         sessions.start(new AuthSession(TARGET_ID, "target.token"), TARGET);
-        assertThrows(RequestFailed.class, () -> dao.list(OWNER_ID));
-        assertThrows(RequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
-        assertThrows(RequestFailed.class, () -> dao.save(BOOKMARK));
+        assertThrows(FollowingRequestFailed.class, () -> dao.list(OWNER_ID));
+        assertThrows(FollowingRequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
+        assertThrows(FollowingRequestFailed.class, () -> dao.save(BOOKMARK));
         assertThrows(DeleteFailed.class, () -> dao.delete(OWNER_ID, TARGET_ID));
         assertNull(server.unexpectedCall());
         server.enqueue(200, "[]");
         assertTrue(dao.list(TARGET_ID).isEmpty());
-        assertRequest("POST", "/rest/v1/rpc/list_following", "target.token", "{}");
+        assertRequest("POST", LIST_PATH, "target.token", LIST_BODY);
     }
 
     @Test
@@ -153,9 +174,9 @@ final class SupabaseFollowingDaoTest {
         server.enqueue(409, "{\"code\":\"23505\"}");
         assertEquals(SaveResult.ALREADY_FOLLOWING, dao.save(BOOKMARK));
         server.enqueue(409, "{\"code\":\"23503\"}");
-        assertThrows(RequestFailed.class, () -> dao.save(BOOKMARK));
+        assertThrows(FollowingRequestFailed.class, () -> dao.save(BOOKMARK));
         server.enqueue(503, "{\"code\":\"23505\"}");
-        assertThrows(RequestFailed.class, () -> dao.save(BOOKMARK));
+        assertThrows(FollowingRequestFailed.class, () -> dao.save(BOOKMARK));
     }
 
     @Test
@@ -206,16 +227,16 @@ final class SupabaseFollowingDaoTest {
                 {"access_token":"fresh.token","user":{"id":"%s"}}
                 """.formatted(OWNER_ID));
         server.enqueue(200, "{}");
-        server.enqueue(200, TARGET_ROW);
+        server.enqueue(200, TARGET_SUMMARY);
 
         assertEquals(Result.CHANGED, passwordChange.changePassword("old password", "new password"));
-        assertEquals(List.of(AccountProfile.from(TARGET)), dao.list(OWNER_ID));
+        assertEquals(List.of(SUMMARY), dao.list(OWNER_ID));
 
         assertRequest("GET", "/auth/v1/user", "owner.token", null);
         assertRequest("POST", "/auth/v1/token?grant_type=password", null,
                 "{\"email\":\"owner@example.test\",\"password\":\"old password\"}");
         assertRequest("PUT", "/auth/v1/user", "fresh.token", "{\"password\":\"new password\"}");
-        assertRequest("POST", "/rest/v1/rpc/list_following", "fresh.token", "{}");
+        assertRequest("POST", LIST_PATH, "fresh.token", LIST_BODY);
     }
 
     @Test
@@ -239,7 +260,7 @@ final class SupabaseFollowingDaoTest {
                 "{\"email\":\"owner@example.test\",\"password\":\"old password\"}");
         assertRequest("PUT", "/auth/v1/user", "fresh.token", "{\"password\":\"new password\"}");
         assertRequest("DELETE", DELETE_PATH, "fresh.token", null);
-        assertRequest("POST", "/rest/v1/rpc/list_following", "fresh.token", "{}");
+        assertRequest("POST", LIST_PATH, "fresh.token", LIST_BODY);
     }
 
     private void assertRequest(String method, String path, String token, String json) throws Exception {

@@ -4,15 +4,20 @@ import interface_adapter.following.FollowingState.Item;
 import use_case.account.AccountProfile;
 import use_case.following.FollowSavedOutputData;
 import use_case.following.FollowingAccountOutputData;
+import use_case.following.FollowingAccountSummary;
 import use_case.following.FollowingListOutputData;
 import use_case.following.FollowingOutputBoundary;
 import use_case.unfollow_account.UnfollowAccountOutputBoundary;
 import use_case.unfollow_account.UnfollowAccountOutputData;
 
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-public final class FollowingPresenter implements FollowingOutputBoundary, UnfollowAccountOutputBoundary {
+public final class FollowingPresenter implements FollowingOutputBoundary.Load, FollowingOutputBoundary.Lookup,
+        FollowingOutputBoundary.Save, UnfollowAccountOutputBoundary {
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.ENGLISH);
     private final FollowingViewModel viewModel;
 
     public FollowingPresenter(FollowingViewModel viewModel) {
@@ -21,7 +26,7 @@ public final class FollowingPresenter implements FollowingOutputBoundary, Unfoll
 
     @Override
     public void showFollowing(FollowingListOutputData output) {
-        final List<Item> accounts = output.accounts().stream().map(FollowingPresenter::item).toList();
+        final List<Item> accounts = items(output);
         final String message = accounts.isEmpty() ? "You aren't following anyone yet." : "";
         viewModel.setState(new FollowingState(viewModel.getState().result(), accounts, message));
     }
@@ -36,13 +41,18 @@ public final class FollowingPresenter implements FollowingOutputBoundary, Unfoll
         final FollowingState state = viewModel.getState();
         final Item selected = state.result();
         final boolean matches = selected != null && selected.accountId().equals(output.followedId());
-        final List<Item> accounts = new ArrayList<>(state.accounts());
-        if (matches && accounts.stream().noneMatch(saved -> saved.accountId().equals(output.followedId()))) {
-            accounts.addFirst(selected);
-        }
         final String confirmation = matches ? "Now following @" + selected.username() + "." : "Account followed.";
         final String message = output.alreadyFollowing() ? "Already following" : confirmation;
-        viewModel.setState(new FollowingState(selected, accounts, message));
+        if (output.refreshedList().isPresent()) {
+            viewModel.setState(new FollowingState(selected, items(output.refreshedList().orElseThrow()), message));
+        } else {
+            final List<Item> accounts = new ArrayList<>(state.accounts());
+            if (matches && accounts.stream().noneMatch(saved -> saved.accountId().equals(output.followedId()))) {
+                accounts.addFirst(selected);
+            }
+            viewModel.setState(new FollowingState(selected, accounts,
+                    message + (output.alreadyFollowing() ? "." : "") + " Couldn't load activity. Try Refresh."));
+        }
     }
 
     @Override
@@ -90,6 +100,23 @@ public final class FollowingPresenter implements FollowingOutputBoundary, Unfoll
     }
 
     private static Item item(AccountProfile profile) {
-        return new Item(profile.userID(), profile.username(), "@" + profile.username() + " - " + profile.displayName());
+        return item(profile, "");
+    }
+
+    private static Item item(AccountProfile profile, String activity) {
+        return new Item(profile.userID(), profile.username(),
+                "@" + profile.username() + " - " + profile.displayName(), activity);
+    }
+
+    private static List<Item> items(FollowingListOutputData output) {
+        return output.accounts().stream().map(FollowingPresenter::item).toList();
+    }
+
+    private static Item item(FollowingAccountSummary summary) {
+        final int count = summary.workoutsThisMonth();
+        final String workouts = count + (count == 1 ? " workout this month" : " workouts this month");
+        final String lastWorkout = summary.lastWorkoutDate().map(date -> "Last workout " + DATE.format(date))
+                .orElse("No workouts logged yet");
+        return item(summary.profile(), workouts + "  \u00b7  " + lastWorkout);
     }
 }

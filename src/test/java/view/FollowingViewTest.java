@@ -6,6 +6,7 @@ import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.following.FollowingController;
 import interface_adapter.following.FollowingPresenter;
+import interface_adapter.following.FollowingState.Item;
 import interface_adapter.following.FollowingViewModel;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.home.LoadHomeController;
@@ -16,8 +17,15 @@ import interface_adapter.settings.SettingsViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.account.AccountProfile;
-import use_case.following.FollowingDataAccessInterface;
-import use_case.following.FollowingInteractor;
+import use_case.account.CurrentUserDataAccessInterface;
+import use_case.following.FindFollowAccountDataAccessInterface;
+import use_case.following.FindFollowAccountInteractor;
+import use_case.following.FollowAccountDataAccessInterface;
+import use_case.following.FollowAccountInteractor;
+import use_case.following.FollowingAccountSummary;
+import use_case.following.FollowingRequestFailed;
+import use_case.following.FollowingSummaryDataAccessInterface;
+import use_case.following.LoadFollowingInteractor;
 import use_case.unfollow_account.UnfollowAccountDataAccessInterface;
 import use_case.unfollow_account.UnfollowAccountInteractor;
 
@@ -77,11 +85,12 @@ class FollowingViewTest {
             homeModel.showSignedIn(AccountProfile.from(SAM));
             final FollowingViewModel followingModel = new FollowingViewModel();
             final var presenter = new FollowingPresenter(followingModel);
-            final FollowingInteractor interactor = new FollowingInteractor(
-                    () -> Optional.ofNullable(currentUser.get()), bookmarks, presenter);
+            final CurrentUserDataAccessInterface user = () -> Optional.ofNullable(currentUser.get());
             final var unfollow = new UnfollowAccountInteractor(
                     () -> Optional.ofNullable(currentUser.get()), bookmarks, presenter);
-            final var controller = new FollowingController(interactor, interactor, interactor, unfollow);
+            final var controller = new FollowingController(new LoadFollowingInteractor(user, bookmarks, presenter),
+                    new FindFollowAccountInteractor(user, bookmarks, presenter),
+                    new FollowAccountInteractor(user, bookmarks, bookmarks, presenter), unfollow);
             following = new FollowingView(followingModel, controller, viewManager);
 
             views = new ViewManager(viewManager);
@@ -108,7 +117,8 @@ class FollowingViewTest {
         await(() -> followButton().isEnabled());
         onEdt(() -> {
             assertEquals("Now following @alex_1.", status());
-            assertEquals("@alex_1 - Alex", followingList().getModel().getElementAt(0));
+            assertEquals("@alex_1 - Alex", firstRow().label());
+            assertEquals("0 workouts this month  \u00b7  No workouts logged yet", firstRowActivity());
             followButton().doClick(0);
         });
         await(() -> followButton().isEnabled());
@@ -126,6 +136,29 @@ class FollowingViewTest {
             assertEquals(1, followingList().getModel().getSize());
             assertEquals("", field(following, "Username").getText());
             assertFalse(followButton().isVisible());
+        });
+    }
+
+    @Test
+    void keepsTheNewFollowWhenActivityFailsAndLoadsItOnRefresh() throws Exception {
+        openFollowing();
+        search("alex_1");
+        bookmarks.failList = true;
+
+        onEdt(() -> followButton().doClick(0));
+        await(() -> followButton().isEnabled());
+        onEdt(() -> {
+            assertEquals("Now following @alex_1. Couldn't load activity. Try Refresh.", status());
+            assertEquals("@alex_1 - Alex", firstRow().label());
+            assertEquals("", firstRowActivity());
+        });
+
+        bookmarks.failList = false;
+        onEdt(() -> button(following, "Refresh").doClick(0));
+        await(() -> followButton().isEnabled());
+        onEdt(() -> {
+            assertEquals(1, followingList().getModel().getSize());
+            assertEquals("0 workouts this month  \u00b7  No workouts logged yet", firstRowActivity());
         });
     }
 
@@ -245,7 +278,7 @@ class FollowingViewTest {
         assertEquals(List.of(ALEX, CASEY_PROFILE), bookmarks.saved.get(SAM.getUserID()));
         onEdt(() -> {
             assertEquals("Now following @alex_1.", status());
-            assertEquals("@alex_1 - Alex", followingList().getModel().getElementAt(0));
+            assertEquals("@alex_1 - Alex", firstRow().label());
         });
     }
 
@@ -277,7 +310,7 @@ class FollowingViewTest {
         await(() -> unfollowButton().isEnabled());
         onEdt(() -> {
             assertEquals("Couldn't unfollow the account. Try again.", status());
-            assertEquals("@alex_1 - Alex", followingList().getSelectedValue());
+            assertEquals("@alex_1 - Alex", followingList().getSelectedValue().label());
             assertEquals(2, followingList().getModel().getSize());
             bookmarks.failDelete = false;
             unfollowButton().doClick(0);
@@ -310,7 +343,7 @@ class FollowingViewTest {
 
     private void assertOnlyCaseyIsBookmarked() {
         assertEquals(1, followingList().getModel().getSize());
-        assertEquals("@casey_1 - Casey", followingList().getModel().getElementAt(0));
+        assertEquals("@casey_1 - Casey", firstRow().label());
     }
 
     @Test
@@ -355,7 +388,7 @@ class FollowingViewTest {
             assertEquals("Couldn't look up that account. Try again.", status());
             assertFalse(followButton().isVisible());
             assertEquals("", label(following, "Account result").getText());
-            assertEquals("@alex_1 - Alex", followingList().getModel().getElementAt(0));
+            assertEquals("@alex_1 - Alex", firstRow().label());
             bookmarks.failLookup = false;
             field(following, "Username").postActionEvent();
         });
@@ -374,7 +407,7 @@ class FollowingViewTest {
         bookmarks.saved.put(CASEY.getUserID(), List.of(AccountProfile.from(SAM)));
         openFollowing();
         search("alex_1");
-        onEdt(() -> assertEquals("@alex_1 - Alex", followingList().getModel().getElementAt(0)));
+        onEdt(() -> assertEquals("@alex_1 - Alex", firstRow().label()));
         logOut();
         onEdt(() -> {
             currentUser.set(CASEY);
@@ -385,7 +418,7 @@ class FollowingViewTest {
 
         onEdt(() -> {
             assertEquals(1, followingList().getModel().getSize());
-            assertEquals("@sam_1 - Sam", followingList().getModel().getElementAt(0));
+            assertEquals("@sam_1 - Sam", firstRow().label());
             assertEquals("", label(following, "Account result").getText());
             assertFalse(followButton().isVisible());
         });
@@ -436,7 +469,7 @@ class FollowingViewTest {
 
         // Sam's late result is thrown away, and Casey's own bookmarks load
         await(() -> button(following, "Search").isEnabled() && followingList().getModel().getSize() == 1
-                && "@sam_1 - Sam".equals(followingList().getModel().getElementAt(0)));
+                && "@sam_1 - Sam".equals(firstRow().label()));
         onEdt(() -> assertEquals("", label(following, "Account result").getText()));
     }
 
@@ -483,11 +516,24 @@ class FollowingViewTest {
         return find(views, JToggleButton.class, button -> label.equals(button.getText()));
     }
 
-    private JList<?> followingList() {
+    private Item firstRow() {
+        return followingList().getModel().getElementAt(0);
+    }
+
+    private String firstRowActivity() {
+        final JList<Item> list = followingList();
+        final var row = (JPanel) list.getCellRenderer().getListCellRendererComponent(list, firstRow(), 0, false, false);
+        return label(row, "Following activity").getText();
+    }
+
+    @SuppressWarnings("unchecked")
+    private JList<Item> followingList() {
         return find(following, JList.class, list -> true);
     }
 
-    private final class FollowingFixture implements FollowingDataAccessInterface, UnfollowAccountDataAccessInterface {
+    private final class FollowingFixture implements FollowingSummaryDataAccessInterface,
+            FindFollowAccountDataAccessInterface, FollowAccountDataAccessInterface,
+            UnfollowAccountDataAccessInterface {
         private final List<AccountProfile> profiles = List.of(AccountProfile.from(SAM), ALEX, CASEY_PROFILE);
         private final Map<UUID, List<AccountProfile>> saved = new ConcurrentHashMap<>();
         private final AtomicInteger saveCalls = new AtomicInteger();
@@ -505,13 +551,17 @@ class FollowingViewTest {
         private volatile CountDownLatch releaseList;
 
         @Override
-        public List<AccountProfile> list(UUID viewerId) throws RequestFailed {
-            assertViewer(viewerId);
+        public List<FollowingAccountSummary> list(UUID viewerId) throws FollowingRequestFailed {
+            assertFalse(SwingUtilities.isEventDispatchThread());
+            final User viewer = currentUser.get();
+            if (viewer == null || !viewerId.equals(viewer.getUserID())) {
+                throw new FollowingRequestFailed();
+            }
             if (failUnexpectedly) {
                 throw new IllegalStateException("Following test fixture failure");
             }
             if (failList) {
-                throw new RequestFailed();
+                throw new FollowingRequestFailed();
             }
             final CountDownLatch release = releaseList;
             if (release != null) {
@@ -520,36 +570,37 @@ class FollowingViewTest {
                     assertTrue(release.await(5, TimeUnit.SECONDS), "The test should release the list");
                 } catch (InterruptedException ignored) {
                     Thread.currentThread().interrupt();
-                    throw new RequestFailed();
+                    throw new FollowingRequestFailed();
                 }
             }
-            return saved.getOrDefault(viewerId, List.of());
+            return saved.getOrDefault(viewerId, List.of()).stream()
+                    .map(profile -> new FollowingAccountSummary(profile, 0, Optional.empty())).toList();
         }
 
         @Override
-        public Optional<AccountProfile> findByUsername(UUID viewerId, String username) throws RequestFailed {
+        public Optional<AccountProfile> findByUsername(UUID viewerId, String username) throws FollowingRequestFailed {
             assertViewer(viewerId);
             if (failLookup) {
-                throw new RequestFailed();
+                throw new FollowingRequestFailed();
             }
             return profiles.stream().filter(account -> account.username().equals(username)).findFirst();
         }
 
         @Override
-        public SaveResult save(Follow follow) throws RequestFailed {
+        public SaveResult save(Follow follow) throws FollowingRequestFailed {
             assertViewer(follow.followerId());
             saveCalls.incrementAndGet();
             saveStarted.countDown();
             waitForSaveRelease();
             if (failSave) {
-                throw new RequestFailed();
+                throw new FollowingRequestFailed();
             }
             final var existing = saved.getOrDefault(follow.followerId(), List.of());
             if (existing.stream().anyMatch(account -> account.userID().equals(follow.followedId()))) {
                 return SaveResult.ALREADY_FOLLOWING;
             }
             final var target = profiles.stream().filter(account -> account.userID().equals(follow.followedId()))
-                    .findFirst().orElseThrow(RequestFailed::new);
+                    .findFirst().orElseThrow(FollowingRequestFailed::new);
             final var updated = new ArrayList<>(existing);
             updated.addFirst(target);
             saved.put(follow.followerId(), List.copyOf(updated));
@@ -577,14 +628,14 @@ class FollowingViewTest {
                     .filter(account -> !account.userID().equals(followedId)).toList());
         }
 
-        private void waitForSaveRelease() throws RequestFailed {
+        private void waitForSaveRelease() throws FollowingRequestFailed {
             final CountDownLatch release = releaseSave;
             if (release != null) {
                 try {
                     assertTrue(release.await(5, TimeUnit.SECONDS), "The test should release the save");
                 } catch (InterruptedException ignored) {
                     Thread.currentThread().interrupt();
-                    throw new RequestFailed();
+                    throw new FollowingRequestFailed();
                 }
             }
         }

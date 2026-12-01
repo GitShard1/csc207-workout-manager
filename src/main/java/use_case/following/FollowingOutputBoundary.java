@@ -1,11 +1,17 @@
 package use_case.following;
 
 public interface FollowingOutputBoundary {
-    void showFollowing(FollowingListOutputData output);
+    interface Load extends FollowingOutputBoundary {
+        void showFollowing(FollowingListOutputData output);
+    }
 
-    void showAccount(FollowingAccountOutputData output);
+    interface Lookup extends FollowingOutputBoundary {
+        void showAccount(FollowingAccountOutputData output);
+    }
 
-    void showSaved(FollowSavedOutputData output);
+    interface Save extends FollowingOutputBoundary {
+        void showSaved(FollowSavedOutputData output);
+    }
 
     void showFailure(Failure failure);
 
