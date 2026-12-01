@@ -179,7 +179,6 @@ As a beginner, I want to describe my goals in my own words and get a starting pl
 3. The system checks the plan, saves it and shows it in the user's list of plans.
 
 **Extensions:**
-- At step 1, the user can start from a starter plan instead. The system gives the user their own copy of it with its exercises already filled in.
 - At step 2, the user can abandon the plan. If anything was entered, the system asks the user to confirm discarding it, and no plan is saved.
 - At step 3, if the plan has no name, a name over 50 characters, the same name as another of the user's plans, no exercises, or an exercise with fewer than 1 set or rep or a negative weight, the system explains what is wrong and keeps what the user typed.
 - At step 3, if the plan can't be saved, the system says so and keeps the plan open, and the user can try again.
@@ -275,8 +274,6 @@ A new personal record is a heavier weight than the user has lifted for that exer
 
 ### View Exercise Progress
 
-**User story:** 6.
-
 **Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Progress History.
 
 **Success outcome:** The user can see the heaviest completed set, in kilograms, for each day they logged their selected exercise.
@@ -292,9 +289,9 @@ A new personal record is a heavier weight than the user has lifted for that exer
 
 ### Follow an Account
 
-The actor is a signed-in user. The use case starts when the user opens Following from the sidebar.
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Following.
 
-The account appears once in the user's private Following list and is still there after signing back in.
+**Success outcome:** The account appears once in the user's private Following list and is still there after signing back in.
 
 1. The system loads the user's saved accounts.
 2. The user searches for an exact username. The system shows that account's username and display name.
@@ -311,11 +308,12 @@ The bookmark is visible only to its owner and takes effect without approval or n
 
 ### Unfollow an Account
 
-The actor is a signed-in user with a bookmark in their private Following list. The use case starts when the user chooses to remove a selected bookmark.
+**Actor:** Signed-in user. **Precondition:** The user has an account selected in their private Following list. **Trigger:** The user asks to unfollow the selected account.
 
-1. The user selects a bookmarked account.
-2. The system removes that bookmark from the user's list and confirms the removal.
-3. The account stays absent after refreshing the list and signing back in. The user can follow the account again later.
+**Success outcome:** The bookmark is removed and stays absent after refreshing the list and signing back in. The user can follow the account again later.
+
+1. The system removes the selected bookmark from the user's saved accounts.
+2. The system updates the Following list and confirms the removal.
 
 **Extensions**
 
@@ -326,11 +324,23 @@ The actor is a signed-in user with a bookmark in their private Following list. T
 
 ### Share a Workout Plan
 
-1. Open **Workout Plans** from the sidebar, select a plan you own, and generate a share code.
-2. Send the code to the recipient. Anyone signed in with the code can preview that one plan for seven days.
-3. The recipient enters the code, checks the exercises and targets, and chooses **Save copy**. The new plan appears in their list and is editable independently.
+**Actor:** Signed-in plan owner and signed-in recipient. **Precondition:** The owner has a saved plan they can share. **Trigger:** The owner asks to share the plan.
 
-The code points to the latest saved plan. If it changes during preview, look it up again before copying. Generating a replacement, revoking the code, or deleting the source ends access through that code. Existing copies remain editable. See the [sharing guide](docs/workout-plan-sharing.md) for setup and testing.
+**Success outcome:** The recipient saves an independently editable copy of the shared plan to their own list.
+
+1. The system generates a share code for the selected plan. The code is valid for seven days.
+2. The owner gives the code to the recipient.
+3. The recipient supplies the code. The system validates it and shows the latest saved plan's exercises and targets.
+4. The recipient asks to save a copy. The system saves it as a new plan owned by the recipient and updates their plan list.
+
+**Extensions**
+
+- At step 1, if the plan is unavailable or the requester cannot share it, the system reports that and issues no code.
+- At steps 3 and 4, an invalid, expired, replaced or revoked code prevents a new preview or copy. Deleting the source plan also ends access through the code.
+- At step 4, if the copy was saved but the response was lost, retrying the same save during that sign-in confirms the existing copy, even if the code has since expired or been revoked.
+- At step 4, if the plan changed since the preview, the system asks the recipient to preview it again before saving.
+
+Any signed-in user with a valid code can preview and copy that plan. Existing copies remain editable after the code expires or access is withdrawn. See the [sharing guide](docs/workout-plan-sharing.md) for setup and testing.
 
 ---
 
@@ -340,7 +350,7 @@ The code points to the latest saved plan. If it changes during preview, look it 
 |-------------|--------------|
 | Jirat | Change Password (User Settings), List Workout Plans, Dashboard, Review Workout History and Personal Records |
 | Demeng | Register an Account, Log In, Log Out, Build a Workout Plan with AI (stretch) |
-| Eric | Follow Accounts |
+| Eric | Follow an Account, Unfollow an Account, Share a Workout Plan, View Exercise Progress |
 | David | Find an Exercise |
 | Amgalan | Create a Workout Plan, Edit a Workout Plan, Delete a Workout Plan, Log a Workout |
 
@@ -353,10 +363,10 @@ Instance Attributes:
 - UserID (UUID)
 - Username (String, unique)
 - Display Name (String)
-- Workout Plans (List of WorkoutPlan)
-- Workout History (List of Workout)
 
 Rules: a username is 3 to 24 lowercase letters, digits or underscores, and a display name can't be blank.
+
+The app loads workout plans and workout history through their own data-access objects.
 
 ### Exercise
 Instance Attributes:
@@ -385,9 +395,11 @@ Instance Attributes:
 - Name (String)
 - UserOwner ID (UUID)
 - Exercises (ordered List of PlannedExercise)
-- WorkoutCompleted (boolean)
+- WorkoutCompleted (boolean, retained in storage for compatibility)
 - Is Preset (boolean)
 - Copied From User ID (UUID, optional)
+
+The app records completed sessions as separate `Workout` records.
 
 ### ExerciseSet
 Instance Attributes:
@@ -428,7 +440,7 @@ Supabase Auth handles registration, login, logout, and password changes. The `pr
 Workouts are stored in `workouts` (one in each row):
 
 - Each row keeps its own copy of the exercises and sets, history compatible with renaming or deleting the plan.
-- Only you can see your workouts (LOGGED WORKOUTs, NOT ACTUAL), they can't be changed once saved, they load newest first.
+- Only you can see your saved workouts. They are read-only and load newest first.
 
 **API Name:** WorkoutX
 
