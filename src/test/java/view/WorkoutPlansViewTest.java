@@ -53,6 +53,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
 import static view.SwingTestSupport.button;
@@ -102,11 +103,10 @@ class WorkoutPlansViewTest {
                         new OpenPlanOutputData.ExerciseEntry("push", "Push-up", 3, 12, null))));
             });
             final PlanSharingController controller = new PlanSharingController(new PlanSharingInteractor(
-                    gateway, new PlanSharingPresenter(sharingModel, responses)));
+                    gateway, sessions, new PlanSharingPresenter(sharingModel, responses)));
             page = new PlansView(plansModel, list, open, new DeletePlanController(input -> { }),
                     new StartWorkoutController(started::add),
-                    editorModel, navigation, controller, sharingModel, responses,
-                    () -> sessions.currentUser().map(User::getUserID).orElse(null));
+                    editorModel, navigation, controller, sharingModel, responses);
             editor = new PlanEditorView(editorModel, new CreatePlanController(input -> { }),
                     new EditPlanController(input -> { }), navigation, responses,
                     new SearchExercisesViewModel(), new SearchExercisesController(input -> { }));
@@ -216,6 +216,25 @@ class WorkoutPlansViewTest {
             assertEquals(2, gateway.requests.size());
             assertEquals(gateway.requests.getFirst(), gateway.requests.getLast());
             assertEquals(1, gateway.copies.size());
+        });
+    }
+
+    @Test
+    void signingInAgainStartsANewCopyEvenForTheSameRecipientAndCode() throws Exception {
+        switchToRecipient();
+        preview();
+        gateway.loseResponse = true;
+        onEdt(() -> action("Save copy").doClick(0));
+        await(() -> status().contains("Please try again.") && action("Save copy").isEnabled());
+
+        switchToRecipient();
+        preview();
+        onEdt(() -> action("Save copy").doClick(0));
+        await(() -> status().startsWith("Saved ") && action("Refresh plans").isEnabled());
+        onEdt(() -> {
+            assertEquals(2, gateway.requests.size());
+            assertNotEquals(gateway.requests.getFirst(), gateway.requests.getLast());
+            assertEquals(2, list().getModel().getSize());
         });
     }
 

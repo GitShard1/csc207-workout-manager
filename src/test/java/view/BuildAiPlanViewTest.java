@@ -82,7 +82,7 @@ class BuildAiPlanViewTest {
 
             page = new PlansView(plansModel, list, new OpenPlanController(input -> { }),
                     new DeletePlanController(input -> { }), null, editorModel, navigation, null, null, responses,
-                    () -> SAM.getUserID(), buildAiPlan, aiModel) {
+                    buildAiPlan, aiModel) {
                 @Override
                 void showAiPlanDialog(JPanel content) {
                     dialog = content;

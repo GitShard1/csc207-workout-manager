@@ -37,7 +37,6 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * The View for Workout Plans: lists the user's plans (List Plans).
@@ -72,7 +71,7 @@ public class PlansView extends JPanel {
                      OpenPlanController openPlanController, DeletePlanController deletePlanController,
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel) {
         this(plansViewModel, listPlansController, openPlanController, deletePlanController, null,
-                planEditorViewModel, viewManagerModel, null, null, null, null);
+                planEditorViewModel, viewManagerModel, null, null, null);
     }
 
     /** A null {@code startWorkoutController} leaves out the Start workout button. */
@@ -81,10 +80,9 @@ public class PlansView extends JPanel {
                      StartWorkoutController startWorkoutController,
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel,
                      PlanSharingController sharingController, PlanSharingViewModel sharingModel,
-                     PageResponses responses, Supplier<UUID> currentUser) {
+                     PageResponses responses) {
         this(plansViewModel, listPlansController, openPlanController, deletePlanController, startWorkoutController,
-                planEditorViewModel, viewManagerModel, sharingController, sharingModel, responses, currentUser,
-                null, null);
+                planEditorViewModel, viewManagerModel, sharingController, sharingModel, responses, null, null);
     }
 
     /** A null {@code aiPlanController} leaves out Build with AI, which needs {@code responses} to run. */
@@ -93,14 +91,14 @@ public class PlansView extends JPanel {
                      StartWorkoutController startWorkoutController,
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel,
                      PlanSharingController sharingController, PlanSharingViewModel sharingModel,
-                     PageResponses responses, Supplier<UUID> currentUser,
+                     PageResponses responses,
                      BuildAiPlanController aiPlanController, BuildAiPlanViewModel aiPlanViewModel) {
         super(new BorderLayout(0, 8));
         this.listPlansController = listPlansController;
         this.responses = responses;
         sharing = sharingController == null ? null
                 : new PlanSharingPanel(sharingController, sharingModel, this::runSharing,
-                        this::refreshAfterCopy, currentUser, responses::generation);
+                        this::refreshAfterCopy, responses::generation);
         aiPlan = aiPlanController == null || responses == null ? null
                 : new AiPlanPanel(aiPlanViewModel, aiPlanController, this::runAiPlan, this::hideAiPlanDialog);
         setBorder(new EmptyBorder(16, 20, 16, 20));

@@ -1,5 +1,8 @@
 package use_case.plan_sharing;
 
+import entity.User;
+import use_case.account.CurrentUserDataAccessInterface;
+
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -13,56 +16,54 @@ public final class PlanSharingInteractor implements PlanSharingInputBoundary {
             Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
     private static final Pattern REVISION_FORMAT = Pattern.compile("[0-9a-f]{64}");
     private final PlanSharingGateway plans;
+    private final CurrentUserDataAccessInterface currentUser;
     private final PlanSharingOutputBoundary presenter;
 
-    public PlanSharingInteractor(PlanSharingGateway plans, PlanSharingOutputBoundary presenter) {
+    public PlanSharingInteractor(PlanSharingGateway plans, CurrentUserDataAccessInterface currentUser,
+                                 PlanSharingOutputBoundary presenter) {
         this.plans = plans;
+        this.currentUser = currentUser;
         this.presenter = presenter;
     }
 
     @Override
-    public void generate(UUID viewer, UUID planId) {
-        run(() -> presenter.showGenerated(plans.generate(requireViewer(viewer), requireId(planId))));
+    public void generate(GenerateShareCodeInputData input) {
+        run(viewer -> presenter.showGenerated(plans.generate(viewer, requireId(input.planId()))));
     }
 
     @Override
-    public void revoke(UUID viewer, UUID planId) {
-        run(() -> {
-            plans.revoke(requireViewer(viewer), requireId(planId));
+    public void revoke(RevokeShareCodeInputData input) {
+        run(viewer -> {
+            plans.revoke(viewer, requireId(input.planId()));
             presenter.showRevoked();
         });
     }
 
     @Override
-    public void preview(UUID viewer, String rawCode) {
-        run(() -> presenter.showPreview(plans.preview(requireViewer(viewer), normalizeCode(rawCode))));
+    public void preview(PreviewSharedPlanInputData input) {
+        run(viewer -> presenter.showPreview(plans.preview(viewer, normalizeCode(input.code()))));
     }
 
     @Override
-    public void copy(UUID viewer, String rawCode, String revision, UUID requestId) {
-        run(() -> {
-            requireViewer(viewer);
-            final String code = normalizeCode(rawCode);
+    public void copy(CopySharedPlanInputData input) {
+        run(viewer -> {
+            final String code = normalizeCode(input.code());
+            final String revision = input.revision();
             if (revision == null || !REVISION_FORMAT.matcher(revision).matches()) {
                 throw new PlanSharingException(INVALID_REQUEST);
             }
-            presenter.showSaved(plans.copy(viewer, code, revision, requireId(requestId)));
+            presenter.showSaved(plans.copy(viewer, code, revision, requireId(input.requestId())));
         });
     }
 
     private void run(SharingOperation operation) {
         try {
-            operation.execute();
+            final UUID viewer = currentUser.currentUser().map(User::getUserID)
+                    .orElseThrow(() -> new PlanSharingException(SIGN_IN_REQUIRED));
+            operation.execute(viewer);
         } catch (PlanSharingException failure) {
             presenter.showFailure(failure.reason());
         }
-    }
-
-    private static UUID requireViewer(UUID viewer) throws PlanSharingException {
-        if (viewer == null) {
-            throw new PlanSharingException(SIGN_IN_REQUIRED);
-        }
-        return viewer;
     }
 
     private static UUID requireId(UUID id) throws PlanSharingException {
@@ -82,6 +83,6 @@ public final class PlanSharingInteractor implements PlanSharingInputBoundary {
 
     @FunctionalInterface
     private interface SharingOperation {
-        void execute() throws PlanSharingException;
+        void execute(UUID viewer) throws PlanSharingException;
     }
 }
