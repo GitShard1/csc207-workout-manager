@@ -2,6 +2,8 @@ package view;
 
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.build_ai_plan.BuildAiPlanPresenter;
+import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.CreatePlanPresenter;
@@ -13,6 +15,7 @@ import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plans.PlansViewModel;
 import org.junit.jupiter.api.Test;
+import use_case.build_ai_plan.BuildAiPlanOutputData;
 import use_case.create_plan.CreatePlanInputData;
 import use_case.create_plan.CreatePlanOutputData;
 import use_case.edit_plan.EditPlanInputBoundary;
@@ -23,8 +26,10 @@ import use_case.open_plan.OpenPlanOutputData;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -35,10 +40,12 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,6 +55,7 @@ class PlanEditorViewTest {
     private static final int NUMBER_COLUMN = 0;
     private static final int NAME_COLUMN = 1;
     private static final int SETS_COLUMN = 2;
+    private static final int REPS_COLUMN = 3;
     private static final int WEIGHT_COLUMN = 4;
 
     private static final UUID PLAN_ID = UUID.randomUUID();
@@ -300,16 +308,215 @@ class PlanEditorViewTest {
     }
 
     @Test
-    void cancelWhileEditingNeverAsksTest() throws Exception {
+    void cancelEditedPlanAsksFirstTest() throws Exception {
         buildAndLoad();
+        discardConfirmed = false;
         onEdt(() -> {
             field(view, "Plan name").setText("Something else");
             button(view, "Cancel").doClick(0);
         });
 
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertFalse(viewModel.getState().isNewPlan());
+        onEdt(() -> {
+            assertEquals("Something else", field(view, "Plan name").getText());
+            assertEquals(2, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
+    void cancelChangedRepsAsksFirstTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).getModel().setValueAt(12, 0, REPS_COLUMN);
+            button(view, "Cancel").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> assertEquals(12, table(view).getModel().getValueAt(0, REPS_COLUMN)));
+    }
+
+    @Test
+    void cancelWithTextThatIsNotANumberAsksFirstTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).editCellAt(0, SETS_COLUMN);
+            ((JTextField) table(view).getEditorComponent()).setText("abc");
+            button(view, "Cancel").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+    }
+
+    @Test
+    void confirmedCancelOfEditedPlanClearsTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = true;
+        onEdt(() -> {
+            field(view, "Plan name").setText("Something else");
+            button(view, "Cancel").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlanEditorState.empty(), viewModel.getState());
+        onEdt(() -> {
+            assertEquals("", field(view, "Plan name").getText());
+            assertEquals(0, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
+    void cancelUnchangedPlanDoesNotAskTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> button(view, "Cancel").doClick(0));
+
         assertEquals(0, discardAsked);
         assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
         assertTrue(viewModel.getState().isNewPlan());
+        onEdt(() -> {
+            assertEquals("", field(view, "Plan name").getText());
+            assertEquals(0, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
+    void cancelAfterSavingDoesNotAskTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> {
+            field(view, "Plan name").setText("Push Day 2");
+            button(view, "Save plan").doClick(0);
+        });
+
+        await(() -> button(view, "Save plan").isEnabled());
+
+        onEdt(() -> button(view, "Cancel").doClick(0));
+
+        assertEquals(0, discardAsked);
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
+    }
+
+    @Test
+    void leavingAnEditedPlanAsksAndStaysWhenRefusedTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).getModel().setValueAt(12, 0, REPS_COLUMN);
+            assertFalse(view.confirmLeave());
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> assertEquals(12, table(view).getModel().getValueAt(0, REPS_COLUMN)));
+    }
+
+    @Test
+    void leavingAnEditedPlanConfirmedTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = true;
+        onEdt(() -> {
+            field(view, "Plan name").setText("Something else");
+            assertTrue(view.confirmLeave());
+        });
+
+        assertEquals(1, discardAsked);
+
+        // The sidebar moves to the next screen, not the view
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+    }
+
+    @Test
+    void leavingAnUnchangedPlanDoesNotAskTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> assertTrue(view.confirmLeave()));
+
+        assertEquals(0, discardAsked);
+    }
+
+    @Test
+    void leavingAnAiDraftAsksAndKeepsItWhenRefusedTest() throws Exception {
+        buildAndLoadAiDraft();
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        discardConfirmed = false;
+        onEdt(() -> assertFalse(view.confirmLeave()));
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertTrue(viewModel.getState().isNewPlan());
+        assertEquals("AI Push Day", viewModel.getState().name());
+        onEdt(() -> {
+            assertEquals("AI Push Day", field(view, "Plan name").getText());
+            assertEquals(2, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
+    void leavingAnAiDraftConfirmedTest() throws Exception {
+        buildAndLoadAiDraft();
+        discardConfirmed = true;
+        onEdt(() -> assertTrue(view.confirmLeave()));
+
+        assertEquals(1, discardAsked);
+    }
+
+    @Test
+    void leavingANewPlanWithOnlyBlanksDoesNotAskTest() throws Exception {
+        build();
+        onEdt(() -> {
+            field(view, "Plan name").setText("   ");
+            assertTrue(view.confirmLeave());
+        });
+
+        assertEquals(0, discardAsked);
+    }
+
+    @Test
+    void sidebarAsksBeforeLeavingAnEditedPlanTest() throws Exception {
+        final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
+        final AtomicReference<ViewManager> views = new AtomicReference<>();
+        onEdt(() -> {
+            view = new PlanEditorView(viewModel, new CreatePlanController(request -> { }), editController,
+                    viewManagerModel, responses) {
+                @Override
+                boolean confirmDiscard() {
+                    discardAsked++;
+                    return discardConfirmed;
+                }
+            };
+            final ViewManager viewManager = new ViewManager(viewManagerModel);
+            viewManager.addSignedInView(HomeViewModel.VIEW_NAME, "Dashboard", new JPanel());
+            viewManager.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE, new JPanel());
+            viewManager.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME, view,
+                    view::confirmLeave);
+            views.set(viewManager);
+        });
+        onEdt(() -> openController.execute(PLAN_ID));
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).getModel().setValueAt(12, 0, REPS_COLUMN);
+            sidebarButton(views.get(), "Dashboard").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> {
+            assertEquals(12, table(view).getModel().getValueAt(0, REPS_COLUMN));
+            assertFalse(sidebarButton(views.get(), "Dashboard").isSelected());
+        });
+
+        discardConfirmed = true;
+        onEdt(() -> sidebarButton(views.get(), "Dashboard").doClick(0));
+
+        assertEquals(2, discardAsked);
+        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlanEditorState.empty(), viewModel.getState());
         onEdt(() -> {
             assertEquals("", field(view, "Plan name").getText());
             assertEquals(0, table(view).getModel().getRowCount());
@@ -340,6 +547,7 @@ class PlanEditorViewTest {
     @Test
     void cancelClearsAnErrorTest() throws Exception {
         editPlan.response = input -> editPresenter.prepareFailView("Plan name is required.");
+        discardConfirmed = true;
         buildAndLoad();
         onEdt(() -> {
             field(view, "Plan name").setText("");
@@ -352,6 +560,7 @@ class PlanEditorViewTest {
 
         onEdt(() -> button(view, "Cancel").doClick(0));
 
+        assertEquals(1, discardAsked);
         onEdt(() -> assertEquals(" ", label(view, "Plan editor status").getText()));
         assertNull(viewModel.getState().error());
     }
@@ -374,6 +583,15 @@ class PlanEditorViewTest {
     private void buildAndLoad() throws Exception {
         build();
         onEdt(() -> openController.execute(PLAN_ID));
+    }
+
+    private void buildAndLoadAiDraft() throws Exception {
+        build();
+        final BuildAiPlanPresenter presenter =
+                new BuildAiPlanPresenter(new BuildAiPlanViewModel(), viewModel, viewManagerModel);
+        onEdt(() -> presenter.prepareSuccessView(new BuildAiPlanOutputData("AI Push Day", List.of(
+                new BuildAiPlanOutputData.ExerciseEntry("0025", "Barbell Bench Press", 3, 8, 60.0),
+                new BuildAiPlanOutputData.ExerciseEntry("0043", "Barbell Squat", 5, 5, null)))));
     }
 
     /** Answers saves the way the real use case would, without a data store. */
@@ -426,6 +644,10 @@ class PlanEditorViewTest {
 
     private static JButton button(Container container, String text) {
         return find(container, JButton.class, button -> text.equals(button.getText()));
+    }
+
+    private static JToggleButton sidebarButton(Container container, String text) {
+        return find(container, JToggleButton.class, button -> text.equals(button.getText()));
     }
 
     private static JTable table(Container container) {

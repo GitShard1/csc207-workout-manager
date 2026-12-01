@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
@@ -552,6 +553,52 @@ class LogWorkoutViewTest {
             assertEquals(0, table().getModel().getRowCount());
             assertFalse(view.isTimerRunning());
         });
+    }
+
+    @Test
+    void leavingAWorkoutAsksAndStaysWhenRefusedTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> {
+            tickRows(0);
+            assertFalse(view.confirmLeave());
+        });
+
+        assertEquals(1, discardAsked);
+        assertNotEquals(LogWorkoutState.empty(), viewModel.getState());
+        assertEquals(LogWorkoutViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> {
+            assertEquals(3, table().getModel().getRowCount());
+            assertEquals(true, cell(0, DONE_COLUMN));
+            assertTrue(view.isTimerRunning());
+        });
+    }
+
+    @Test
+    void leavingAWorkoutConfirmedEndsItTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = true;
+        onEdt(() -> {
+            tickRows(0);
+            assertTrue(view.confirmLeave());
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(LogWorkoutState.empty(), viewModel.getState());
+
+        // The sidebar moves to the next screen, not the view
+        assertEquals(LogWorkoutViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> {
+            assertEquals(0, table().getModel().getRowCount());
+            assertFalse(view.isTimerRunning());
+        });
+    }
+
+    @Test
+    void leavingWithNoWorkoutDoesNotAskTest() throws Exception {
+        build();
+        onEdt(() -> assertTrue(view.confirmLeave()));
+
+        assertEquals(0, discardAsked);
     }
 
     private JTable table() {

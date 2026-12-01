@@ -15,6 +15,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * Sidebar for the signed-in screens, with one toggle button per screen.
@@ -24,6 +25,7 @@ public final class SidebarPanel extends JPanel {
     private final ViewManagerModel viewManagerModel;
     private final ButtonGroup buttonGroup = new ButtonGroup();
     private final Map<String, JToggleButton> buttonsByViewName = new HashMap<>();
+    private final Map<String, BooleanSupplier> leaveChecks = new HashMap<>();
 
     public SidebarPanel(ViewManagerModel viewManagerModel) {
         this.viewManagerModel = viewManagerModel;
@@ -44,7 +46,15 @@ public final class SidebarPanel extends JPanel {
     /** Adds a button that switches to this screen. Buttons show in the order screens are added. */
     public void addScreen(String viewName, String label) {
         final JToggleButton button = new JToggleButton(label);
-        button.addActionListener(event -> viewManagerModel.setState(viewName));
+        button.addActionListener(event -> {
+            if (canLeaveCurrentScreen()) {
+                viewManagerModel.setState(viewName);
+            }
+            else {
+                // The click already selected this button, so select the current screen's button again
+                highlight(viewManagerModel.getState());
+            }
+        });
 
         // Centered, and stretched to the sidebar's width so every button lines up the same
         button.setAlignmentX(CENTER_ALIGNMENT);
@@ -64,9 +74,19 @@ public final class SidebarPanel extends JPanel {
         buttonsByViewName.put(viewName, parentButton);
     }
 
+    /** Runs confirmLeave before the sidebar leaves this screen, and stays if it returns false. */
+    void addLeaveCheck(String viewName, BooleanSupplier confirmLeave) {
+        leaveChecks.put(viewName, confirmLeave);
+    }
+
     /** Whether the screen is associated with a sidebar button. */
     public boolean hasScreen(String viewName) {
         return buttonsByViewName.containsKey(viewName);
+    }
+
+    private boolean canLeaveCurrentScreen() {
+        final BooleanSupplier confirmLeave = leaveChecks.get(viewManagerModel.getState());
+        return confirmLeave == null || confirmLeave.getAsBoolean();
     }
 
     private void highlight(String viewName) {

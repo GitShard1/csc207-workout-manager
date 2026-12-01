@@ -34,6 +34,7 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -348,13 +349,50 @@ public class PlanEditorView extends JPanel {
         return value;
     }
 
+    /**
+     * Asked by the sidebar before it leaves this screen, and by Cancel. Leaving clears the editor, so it asks
+     * first when there are unsaved changes.
+     */
+    public boolean confirmLeave() {
+        return !hasUnsavedChanges() || confirmDiscard();
+    }
+
     private void cancel() {
-        final boolean typedSomething = !nameField.getText().isBlank() || exerciseTableModel.getRowCount() > 0;
-        if (viewModel.getState().isNewPlan() && typedSomething && !confirmDiscard()) {
+        if (!confirmLeave()) {
             return;
         }
         clear();
         viewManagerModel.setState(PlansViewModel.VIEW_NAME);
+    }
+
+    /**
+     * Whether leaving would lose anything. A new plan isn't saved yet, so anything on it counts, even a draft
+     * from Build with AI. An existing plan is compared with how it was opened or last saved.
+     */
+    private boolean hasUnsavedChanges() {
+        // Text that isn't a number is still typed in a cell
+        if (exerciseTable.isEditing() && !exerciseTable.getCellEditor().stopCellEditing()) {
+            return true;
+        }
+
+        final PlanEditorState state = viewModel.getState();
+        if (state.isNewPlan()) {
+            return !nameField.getText().isBlank() || exerciseTableModel.getRowCount() > 0;
+        }
+        if (!nameField.getText().equals(state.name())
+                || exerciseTableModel.getRowCount() != state.exercises().size()) {
+            return true;
+        }
+        for (int row = 0; row < exerciseTableModel.getRowCount(); row++) {
+            final PlanEditorState.ExerciseRow saved = state.exercises().get(row);
+            if (!saved.exerciseId().equals(exerciseTableModel.getValueAt(row, ID_COLUMN))
+                    || saved.sets() != countAt(row, SETS_COLUMN)
+                    || saved.reps() != countAt(row, REPS_COLUMN)
+                    || !Objects.equals(saved.weight(), exerciseTableModel.getValueAt(row, WEIGHT_COLUMN))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void clear() {
@@ -369,7 +407,14 @@ public class PlanEditorView extends JPanel {
     }
 
     boolean confirmDiscard() {
-        return JOptionPane.showConfirmDialog(this, "Discard this plan? It hasn't been saved.", "Discard plan",
+        final String message;
+        if (viewModel.getState().isNewPlan()) {
+            message = "Discard this plan? It hasn't been saved.";
+        }
+        else {
+            message = "Discard your changes? They haven't been saved.";
+        }
+        return JOptionPane.showConfirmDialog(this, message, "Discard plan",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
