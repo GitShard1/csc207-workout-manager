@@ -336,7 +336,8 @@ The bookmark is visible only to its owner and takes effect without approval or n
 **Extensions**
 
 - At step 1, if the plan is unavailable or the requester cannot share it, the system reports that and issues no code.
-- At steps 3 and 4, if the code is invalid, expired, replaced, revoked or the source plan was deleted, the system reports that the plan or code is unavailable.
+- At steps 3 and 4, an invalid, expired, replaced or revoked code prevents a new preview or copy. Deleting the source plan also ends access through the code.
+- At step 4, if the copy was saved but the response was lost, retrying the same save during that sign-in confirms the existing copy, even if the code has since expired or been revoked.
 - At step 4, if the plan changed since the preview, the system asks the recipient to preview it again before saving.
 
 Any signed-in user with a valid code can preview and copy that plan. Existing copies remain editable after the code expires or access is withdrawn. See the [sharing guide](docs/workout-plan-sharing.md) for setup and testing.
