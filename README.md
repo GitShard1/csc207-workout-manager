@@ -133,12 +133,15 @@ As a beginner, I want to describe my goals in my own words and get a starting pl
 
 1. The user types part of an exercise name, chooses a body part, chooses equipment, or any combination of these.
 2. The system shows every matching exercise with its body part, main and secondary muscles, equipment, and whether it is a compound or isolation movement.
-3. The user opens an exercise to see its step-by-step instructions and picture.
+3. The user opens an exercise to see its step-by-step instructions and animation.
+4. Optionally, the user chooses one of their plans and adds the exercise to it. It joins the end of the plan at 3 sets of 10 reps.
 
 **Extensions:**
 - At step 1, if the user searches without entering anything, the system asks for a name, body part or equipment.
 - At step 2, if nothing matches, the system says so and the user can change the search.
 - At step 2, if the exercise library can't be reached, the system says search is unavailable right now and the user can try again later.
+- At step 3, if the animation can't be fetched, the system says there is no picture and still shows the rest.
+- At step 4, if the user has no plans, the system asks them to make one on Workout Plans first. If the exercise is already in the plan, the plan isn't one of theirs, or saving fails, the system says so and the plan is left as it was.
 
 ### List Workout Plans
 
@@ -505,7 +508,7 @@ In an IDE, add `OPENAI_API_KEY` to the run configuration's environment variables
 
 ### Workout demo
 
-1. Sign in, open **Exercise Library**, and search for `bench`. Select a result to read its muscles and instructions.
+1. Sign in, open **Exercise Library**, and search for `bench`. Select a result to read its muscles and instructions and watch its animation (needs the key). Choose a plan under **Add to plan** and choose **Add**.
 2. Open **Workout Plans**, choose **New plan**, name it, and choose **Add exercise...**. Search, select an exercise and choose **Add to plan**. It joins the plan at 3 sets of 10 reps, which you can change in the table. Choose **Done**, then **Save plan**.
 3. Select the plan and choose **Start workout**. Enter the weight and reps for a few sets and tick them done, then choose **Finish & save** to see the summary.
 4. Start the same plan again. Each set now shows what you did last time.

@@ -2,9 +2,15 @@ package view;
 
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.add_exercise_to_plan.AddExerciseToPlanController;
+import interface_adapter.add_exercise_to_plan.AddExerciseToPlanState;
+import interface_adapter.add_exercise_to_plan.AddExerciseToPlanViewModel;
 import interface_adapter.exercise_media.ExerciseMediaController;
 import interface_adapter.exercise_media.ExerciseMediaState;
 import interface_adapter.exercise_media.ExerciseMediaViewModel;
+import interface_adapter.plans.ListPlansController;
+import interface_adapter.plans.PlansState;
+import interface_adapter.plans.PlansViewModel;
 import interface_adapter.search_exercises.SearchExercisesController;
 import interface_adapter.search_exercises.SearchExercisesState;
 import interface_adapter.search_exercises.SearchExercisesViewModel;
@@ -13,6 +19,8 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
@@ -23,16 +31,23 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Image;
 import java.awt.MediaTracker;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
- * The View for Find an Exercise: search the exercise library, read about any result and watch its animation.
+ * The View for Find an Exercise: search the exercise library, read about any result, watch its animation and add it
+ * to one of the user's plans.
  */
 public final class ExerciseLibraryView extends JPanel {
     static final String SUBTITLE = "Search exercises by muscle group and equipment · data from WorkoutX";
     static final String NO_PICTURE_YET = "Pick an exercise to see it in motion.";
     static final String LOADING_PICTURE = "Loading picture...";
     static final String PICTURE_FAILED = "Couldn't load the picture.";
+    static final String NO_PLANS = "Make a plan on Workout Plans first.";
+    static final String ADD_FAILED = "Something went wrong. Please try again.";
+    private static final Color ADDED_TEXT = new Color(0x2E6B3F);
+    private static final Color ERROR_TEXT = new Color(0xB3261E);
 
     // WorkoutX GIFs are square
     private static final int PICTURE_SIZE = 180;
@@ -42,6 +57,15 @@ public final class ExerciseLibraryView extends JPanel {
     private final PageResponses responses;
     private final ExerciseMediaController mediaController;
     private final JLabel picture = new JLabel(NO_PICTURE_YET, SwingConstants.CENTER);
+    private final AddExerciseToPlanController addController;
+    private final ListPlansController listPlansController;
+    private final JComboBox<String> planBox = new JComboBox<>();
+    private final JButton addButton = new JButton("Add");
+    private final JLabel addStatus = new JLabel(" ");
+
+    // The plans in the dropdown, in the same order, to get the chosen plan's ID
+    private List<PlansState.PlanItem> shownPlans = List.of();
+    private boolean busy;
 
     // The exercise the picture box is showing or loading, so a late answer for an earlier pick is ignored
     private String pictureFor;
@@ -53,30 +77,62 @@ public final class ExerciseLibraryView extends JPanel {
      * @param controller       runs Search Exercises; its presenter should publish through {@code responses}
      * @param mediaViewModel   the picked exercise's animation
      * @param mediaController  runs Show Exercise Media
+     * @param plansViewModel   the user's plans for the Add to plan dropdown; its own instance, not the Workout
+     *                         Plans page's
+     * @param listPlans        loads those plans; its presenter should publish through {@code responses}
+     * @param addViewModel     the result of Add to plan
+     * @param addController    runs Add Exercise to Plan; its presenter should publish through {@code responses}
      * @param viewManagerModel tells the page when it is opened and left
-     * @param responses        drops search results that arrive after the user signed out
+     * @param responses        drops answers that arrive after the user signed out
      */
     public ExerciseLibraryView(SearchExercisesViewModel viewModel, SearchExercisesController controller,
                                ExerciseMediaViewModel mediaViewModel, ExerciseMediaController mediaController,
+                               PlansViewModel plansViewModel, ListPlansController listPlans,
+                               AddExerciseToPlanViewModel addViewModel, AddExerciseToPlanController addController,
                                ViewManagerModel viewManagerModel, PageResponses responses) {
         super(new BorderLayout(0, 14));
         this.responses = responses;
         this.mediaController = mediaController;
+        this.listPlansController = listPlans;
+        this.addController = addController;
         setBorder(new EmptyBorder(16, 20, 16, 20));
         add(buildHeader(), BorderLayout.NORTH);
 
         search = new ExerciseSearchPanel(viewModel, controller, this::runSearch);
         search.setDetailsHeader(buildPicture());
-        search.onSelectionChange(this::showPictureOfSelection);
+        search.setDetailsFooter(buildAddToPlan());
+        search.onSelectionChange(() -> {
+            showPictureOfSelection();
+            updateAddButton();
+        });
         add(search, BorderLayout.CENTER);
 
-        // Results are cleared when the page is left, so the next account starts from an empty search
-        final Runnable reset = () -> viewModel.setState(SearchExercisesState.empty());
-        calls = new PageCalls(SearchExercisesViewModel.VIEW_NAME, viewManagerModel, search::setBusy,
-                search::focusNameField, reset, reset);
+        // Results and plans are cleared when the page is left, so the next account starts from nothing
+        final Runnable reset = () -> {
+            viewModel.setState(SearchExercisesState.empty());
+            plansViewModel.setState(PlansState.empty());
+            addViewModel.setState(AddExerciseToPlanState.empty());
+        };
+        calls = new PageCalls(SearchExercisesViewModel.VIEW_NAME, viewManagerModel, this::setBusy,
+                () -> {
+                    search.focusNameField();
+                    loadPlans();
+                }, reset, reset);
 
         mediaViewModel.addPropertyChangeListener(event ->
                 SwingThreads.onEdt(() -> renderPicture((ExerciseMediaState) event.getNewValue())));
+        plansViewModel.addPropertyChangeListener(event -> SwingThreads.onEdt(() -> {
+            if (calls.acceptsResults()) {
+                renderPlans((PlansState) event.getNewValue());
+            }
+        }));
+        addViewModel.addPropertyChangeListener(event -> SwingThreads.onEdt(() -> {
+            if (calls.acceptsResults()) {
+                renderAdded((AddExerciseToPlanState) event.getNewValue());
+            }
+        }));
+        addButton.addActionListener(event -> addSelectedExercise());
+        renderPlans(plansViewModel.getState());
     }
 
     private static JPanel buildHeader() {
@@ -102,8 +158,81 @@ public final class ExerciseLibraryView extends JPanel {
         return picture;
     }
 
+    private JPanel buildAddToPlan() {
+        final JPanel addToPlan = new JPanel(new BorderLayout(8, 4));
+        addToPlan.setOpaque(false);
+        final JLabel heading = new JLabel("Add to plan");
+        heading.setLabelFor(planBox);
+        addToPlan.add(heading, BorderLayout.NORTH);
+        planBox.setName("Plan to add to");
+        addToPlan.add(planBox, BorderLayout.CENTER);
+        addToPlan.add(addButton, BorderLayout.EAST);
+        addStatus.setName("Add to plan status");
+        addToPlan.add(addStatus, BorderLayout.SOUTH);
+        planBox.addActionListener(event -> updateAddButton());
+        return addToPlan;
+    }
+
     private void runSearch(Runnable controllerCall) {
         calls.run(controllerCall, search::showFailure, responses);
+    }
+
+    private void loadPlans() {
+        calls.load(() -> calls.run(listPlansController::execute, () -> showAddResult(ADD_FAILED, false), responses));
+    }
+
+    private void addSelectedExercise() {
+        final SearchExercisesState.ExerciseRow exercise = search.selectedExercise();
+        final int planIndex = planBox.getSelectedIndex();
+        if (exercise == null || planIndex < 0 || planIndex >= shownPlans.size()) {
+            return;
+        }
+        final String exerciseId = exercise.getExerciseId();
+        final UUID planId = shownPlans.get(planIndex).getPlanId();
+        showAddResult(" ", true);
+        calls.run(() -> addController.execute(planId, exerciseId), () -> showAddResult(ADD_FAILED, false),
+                responses);
+    }
+
+    private void setBusy(boolean nowBusy) {
+        busy = nowBusy;
+        search.setBusy(busy);
+        planBox.setEnabled(!busy && !shownPlans.isEmpty());
+        updateAddButton();
+    }
+
+    private void updateAddButton() {
+        addButton.setEnabled(!busy && search.selectedExercise() != null
+                && planBox.getSelectedIndex() >= 0 && planBox.getSelectedIndex() < shownPlans.size());
+    }
+
+    private void renderPlans(PlansState state) {
+        final int previous = planBox.getSelectedIndex();
+        shownPlans = state.getPlans();
+        planBox.removeAllItems();
+        for (PlansState.PlanItem plan : shownPlans) {
+            planBox.addItem(plan.getName());
+        }
+        if (!shownPlans.isEmpty()) {
+            planBox.setSelectedIndex(previous >= 0 && previous < shownPlans.size() ? previous : 0);
+        }
+        planBox.setEnabled(!busy && !shownPlans.isEmpty());
+
+        if (state.getError() != null) {
+            showAddResult(state.getError(), false);
+        } else {
+            showAddResult(shownPlans.isEmpty() ? NO_PLANS : " ", false);
+        }
+        updateAddButton();
+    }
+
+    private void renderAdded(AddExerciseToPlanState state) {
+        showAddResult(state.message() == null ? " " : state.message(), state.added());
+    }
+
+    private void showAddResult(String message, boolean added) {
+        addStatus.setText(message);
+        addStatus.setForeground(added ? ADDED_TEXT : ERROR_TEXT);
     }
 
     private void showPictureOfSelection() {

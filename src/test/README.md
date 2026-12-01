@@ -36,6 +36,15 @@ Tests never call the real WorkoutX API: they use the fakes and saved responses l
 - **Behaviour:** return fixed bytes or throw `ExerciseMediaUnavailableException`; some record the IDs they were asked for. `ExerciseLibraryViewTest` builds a real 4x4 GIF with `ImageIO`, so the page can show it.
 - **Use it to test:** the use case's success and missing-picture paths, that the cache asks once per exercise and never remembers a failure, and what the page's picture box shows.
 
+### `FakePlans` and `RecordingPresenter` (nested in `AddExerciseToPlanInteractorTest`)
+- **Stand in for:** `AddExerciseToPlanDataAccessInterface` (plan storage) and `AddExerciseToPlanOutputBoundary`.
+- **Behaviour:** plans live in a map; `failReads` / `failWrites` make `getById` / `update` throw `PlanStorageUnavailableException`. Saved plans are kept in `saved`, so a test can check nothing was written.
+- **Use it to test:** that an exercise joins the end of a plan at 3 x 10, and every reason it's refused (duplicate, another user's or a starter plan, unknown exercise, signed out, storage down).
+
+### Plan list and Add lambdas (in `ExerciseLibraryViewTest`)
+- **Stand in for:** `ListPlansInputBoundary` (answers with a fixed "Push Day" plan, or none) and `AddExerciseToPlanInputBoundary` (records each request and reports success).
+- **Use it to test:** the page's Add to plan row: the dropdown, when Add is enabled, the message after adding, and the message when the user has no plans.
+
 ## Saved API responses
 
 See [`resources/workoutx/README.md`](resources/workoutx/README.md): real WorkoutX responses for testing the JSON parsing and error handling.

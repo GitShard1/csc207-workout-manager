@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import entity.WorkoutPlan;
+import use_case.add_exercise_to_plan.AddExerciseToPlanDataAccessInterface;
 import use_case.create_plan.CreatePlanDataAccessInterface;
 import use_case.delete_plan.DeletePlanDataAccessInterface;
 import use_case.edit_plan.EditPlanDataAccessInterface;
@@ -22,7 +23,8 @@ import static data_access.SupabaseJson.parse;
 
 /** Stores plans in the {@code workout_plans} table, one row per plan with its exercises copied into it. */
 public final class SupabasePlanDao implements CreatePlanDataAccessInterface, OpenPlanDataAccessInterface,
-        EditPlanDataAccessInterface, DeletePlanDataAccessInterface, ListPlansUserDataAccessInterface {
+        EditPlanDataAccessInterface, DeletePlanDataAccessInterface, ListPlansUserDataAccessInterface,
+        AddExerciseToPlanDataAccessInterface {
     private static final String COLUMNS = "id,owner_id,name,exercises,workout_completed,is_preset,copied_from_user_id";
 
     private final SupabaseClient client;
