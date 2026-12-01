@@ -229,7 +229,7 @@ public final class WorkoutManagerApp {
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
         views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE,
-                new SettingsView(settingsViewModel, changePassword));
+                new SettingsView(settingsViewModel, changePassword, logOut));
 
         final JFrame frame = new JFrame("Workout Manager");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

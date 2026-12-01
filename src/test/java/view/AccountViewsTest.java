@@ -87,12 +87,6 @@ class AccountViewsTest {
     void leavingSettingsThroughTheSidebarClearsThePasswordForm() throws Exception {
         build(request -> { }, request -> { });
         onEdt(() -> {
-            final SettingsViewModel settingsModel = new SettingsViewModel();
-            final ChangePasswordPresenter presenter = new ChangePasswordPresenter(settingsModel);
-            settings = new SettingsView(settingsModel, new ChangePasswordController(
-                    request -> presenter.prepareFailView("Incorrect current password.")));
-            views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE, settings);
-
             viewManagerModel.setState(HomeViewModel.VIEW_NAME);
             find(views, JToggleButton.class, button -> SettingsViewModel.TITLE.equals(button.getText())).doClick(0);
             assertTrue(settings.isVisible());
@@ -132,7 +126,8 @@ class AccountViewsTest {
         onEdt(() -> {
             assertEquals("Signed in as Sam", label(home, "Signed in as").getText());
             assertEquals("@sam_1", label(home, "Handle").getText());
-            button(home, "Log Out").doClick(0);
+            find(views, JToggleButton.class, button -> SettingsViewModel.TITLE.equals(button.getText())).doClick(0);
+            button(settings, "Log Out").doClick(0);
         });
 
         await(logIn::isVisible);
@@ -171,6 +166,14 @@ class AccountViewsTest {
             views.addView(LogInViewModel.VIEW_NAME, logIn);
             views.addView(RegisterViewModel.VIEW_NAME, register);
             views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, home);
+
+            // Change Password always says the current password is wrong, Log Out goes through the real presenter
+            final SettingsViewModel settingsModel = new SettingsViewModel();
+            final ChangePasswordPresenter presenter = new ChangePasswordPresenter(settingsModel);
+            settings = new SettingsView(settingsModel, new ChangePasswordController(
+                    request -> presenter.prepareFailView("Incorrect current password.")),
+                    new LogOutController(logOutPresenter::prepareSuccessView));
+            views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE, settings);
         });
     }
 
