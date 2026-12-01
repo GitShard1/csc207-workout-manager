@@ -209,7 +209,7 @@ public final class WorkoutManagerApp {
 
         // Sidebar buttons show in this order, each labelled with its screen's TITLE
         views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE,
-                new HomeView(homeViewModel, logOut, loadHome, viewManagerModel, responses));
+                new HomeView(homeViewModel, loadHome, viewManagerModel, responses));
         addPlanViews(client, session, responses, viewManagerModel, views, workouts, library);
         final SearchExercisesViewModel libraryModel = new SearchExercisesViewModel();
         final SearchExercisesController searchLibrary = new SearchExercisesController(new SearchExercisesInteractor(
@@ -229,7 +229,7 @@ public final class WorkoutManagerApp {
         views.addSignedInView(FollowingViewModel.VIEW_NAME, FollowingViewModel.TITLE,
                 new FollowingView(followingViewModel, following, viewManagerModel));
         views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE,
-                new SettingsView(settingsViewModel, changePassword));
+                new SettingsView(settingsViewModel, changePassword, logOut));
 
         final JFrame frame = new JFrame("Workout Manager");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

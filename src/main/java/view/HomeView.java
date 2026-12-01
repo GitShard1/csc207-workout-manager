@@ -5,10 +5,8 @@ import interface_adapter.ViewManagerModel;
 import interface_adapter.home.HomeState;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.home.LoadHomeController;
-import interface_adapter.logout.LogOutController;
 
 import javax.swing.BoxLayout;
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -27,7 +25,6 @@ public final class HomeView extends JPanel {
 
     private final JLabel signedInAs = new JLabel();
     private final JLabel handle = new JLabel();
-    private final JButton logOut = new JButton("Log Out");
 
     // Dashboard summary (Load Home, #42)
     private final JLabel error = new JLabel(" ");
@@ -48,7 +45,7 @@ public final class HomeView extends JPanel {
     private final PageResponses responses;
     private final PageCalls calls;
 
-    public HomeView(HomeViewModel viewModel, LogOutController controller, LoadHomeController loadHomeController,
+    public HomeView(HomeViewModel viewModel, LoadHomeController loadHomeController,
                     ViewManagerModel viewManagerModel, PageResponses responses) {
         this.viewModel = viewModel;
         this.loadHomeController = loadHomeController;
@@ -79,13 +76,6 @@ public final class HomeView extends JPanel {
         noWorkouts.setName("No workouts");
         addLeft(noWorkouts);
 
-        addLeft(logOut);
-
-        logOut.addActionListener(event -> {
-            logOut.setEnabled(false);
-            SwingThreads.inBackground(controller::logOut, () -> { }, () -> logOut.setEnabled(true));
-        });
-
         // Load the summary every time the Dashboard opens, and clear it when left so the next account never sees it
         calls = new PageCalls(HomeViewModel.VIEW_NAME, viewManagerModel, busy -> { },
                 this::loadSummary, this::clearSummary, this::clearSummary);
@@ -94,13 +84,13 @@ public final class HomeView extends JPanel {
                 render((HomeState) event.getNewValue());
             }
         }));
+        // No buttons here, so Enter shouldn't press the last page's button (like Change Password)
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentShown(ComponentEvent event) {
                 if (getRootPane() != null) {
                     getRootPane().setDefaultButton(null);
                 }
-                logOut.requestFocusInWindow();
             }
         });
         render(viewModel.getState());

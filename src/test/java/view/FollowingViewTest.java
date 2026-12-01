@@ -11,6 +11,8 @@ import interface_adapter.home.HomeViewModel;
 import interface_adapter.home.LoadHomeController;
 import interface_adapter.login.LogInViewModel;
 import interface_adapter.logout.LogOutController;
+import interface_adapter.settings.ChangePasswordController;
+import interface_adapter.settings.SettingsViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.account.AccountProfile;
@@ -58,17 +60,20 @@ class FollowingViewTest {
 
     private ViewManager views;
     private HomeView home;
+    private SettingsView settings;
     private FollowingView following;
 
     @BeforeEach
     void buildViews() throws Exception {
         onEdt(() -> {
             final HomeViewModel homeModel = new HomeViewModel();
-            home = new HomeView(homeModel, new LogOutController(() -> {
+            final LogOutController logOut = new LogOutController(() -> {
                 currentUser.set(null);
                 viewManager.setState(LogInViewModel.VIEW_NAME);
-            }), new LoadHomeController(() -> { }), viewManager,
+            });
+            home = new HomeView(homeModel, new LoadHomeController(() -> { }), viewManager,
                     new PageResponses(() -> 0L, (generation, request) -> request.run()));
+            settings = new SettingsView(new SettingsViewModel(), new ChangePasswordController(request -> { }), logOut);
             homeModel.showSignedIn(AccountProfile.from(SAM));
             final FollowingViewModel followingModel = new FollowingViewModel();
             final var presenter = new FollowingPresenter(followingModel);
@@ -83,6 +88,7 @@ class FollowingViewTest {
             views.addView(LogInViewModel.VIEW_NAME, new JPanel());
             views.addSignedInView(HomeViewModel.VIEW_NAME, "Dashboard", home);
             views.addSignedInView(FollowingViewModel.VIEW_NAME, "Following", following);
+            views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE, settings);
         });
     }
 
@@ -224,13 +230,8 @@ class FollowingViewTest {
             button(following, "Refresh").doClick(0);
         });
         await(() -> button(following, "Refresh").isEnabled());
-        onEdt(() -> {
-            assertOnlyCaseyIsBookmarked();
-            sidebarButton("Dashboard").doClick(0);
-            button(home, "Log Out").doClick(0);
-        });
-        await(() -> LogInViewModel.VIEW_NAME.equals(viewManager.getState())
-                && button(home, "Log Out").isEnabled());
+        onEdt(this::assertOnlyCaseyIsBookmarked);
+        logOut();
         onEdt(() -> {
             currentUser.set(SAM);
             viewManager.setState(HomeViewModel.VIEW_NAME);
@@ -373,13 +374,8 @@ class FollowingViewTest {
         bookmarks.saved.put(CASEY.getUserID(), List.of(AccountProfile.from(SAM)));
         openFollowing();
         search("alex_1");
-        onEdt(() -> {
-            assertEquals("@alex_1 - Alex", followingList().getModel().getElementAt(0));
-            sidebarButton("Dashboard").doClick(0);
-            button(home, "Log Out").doClick(0);
-        });
-        await(() -> LogInViewModel.VIEW_NAME.equals(viewManager.getState())
-                && button(home, "Log Out").isEnabled());
+        onEdt(() -> assertEquals("@alex_1 - Alex", followingList().getModel().getElementAt(0)));
+        logOut();
         onEdt(() -> {
             currentUser.set(CASEY);
             viewManager.setState(HomeViewModel.VIEW_NAME);
@@ -400,12 +396,7 @@ class FollowingViewTest {
         bookmarks.saved.put(SAM.getUserID(), List.of(ALEX));
         openFollowing();
         search("alex_1");
-        onEdt(() -> {
-            sidebarButton("Dashboard").doClick(0);
-            button(home, "Log Out").doClick(0);
-        });
-        await(() -> LogInViewModel.VIEW_NAME.equals(viewManager.getState())
-                && button(home, "Log Out").isEnabled());
+        logOut();
         bookmarks.failList = true;
         onEdt(() -> {
             currentUser.set(CASEY);
@@ -476,6 +467,16 @@ class FollowingViewTest {
 
     private String status() {
         return label(following, "Following status").getText();
+    }
+
+    // Leaves Following for Settings and logs out there, then waits until the logout has finished
+    private void logOut() throws Exception {
+        onEdt(() -> {
+            sidebarButton(SettingsViewModel.TITLE).doClick(0);
+            button(settings, "Log Out").doClick(0);
+        });
+        await(() -> LogInViewModel.VIEW_NAME.equals(viewManager.getState())
+                && button(settings, "Log Out").isEnabled());
     }
 
     private JToggleButton sidebarButton(String label) {
