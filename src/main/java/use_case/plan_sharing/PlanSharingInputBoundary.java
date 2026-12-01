@@ -1,13 +1,11 @@
 package use_case.plan_sharing;
 
-import java.util.UUID;
-
 public interface PlanSharingInputBoundary {
-    void generate(UUID viewer, UUID planId);
+    void generate(GenerateShareCodeInputData input);
 
-    void revoke(UUID viewer, UUID planId);
+    void revoke(RevokeShareCodeInputData input);
 
-    void preview(UUID viewer, String code);
+    void preview(PreviewSharedPlanInputData input);
 
-    void copy(UUID viewer, String code, String revision, UUID requestId);
+    void copy(CopySharedPlanInputData input);
 }

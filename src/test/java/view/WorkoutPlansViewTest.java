@@ -102,11 +102,10 @@ class WorkoutPlansViewTest {
                         new OpenPlanOutputData.ExerciseEntry("push", "Push-up", 3, 12, null))));
             });
             final PlanSharingController controller = new PlanSharingController(new PlanSharingInteractor(
-                    gateway, new PlanSharingPresenter(sharingModel, responses)));
+                    gateway, sessions, new PlanSharingPresenter(sharingModel, responses)));
             page = new PlansView(plansModel, list, open, new DeletePlanController(input -> { }),
                     new StartWorkoutController(started::add),
-                    editorModel, navigation, controller, sharingModel, responses,
-                    () -> sessions.currentUser().map(User::getUserID).orElse(null));
+                    editorModel, navigation, controller, sharingModel, responses);
             editor = new PlanEditorView(editorModel, new CreatePlanController(input -> { }),
                     new EditPlanController(input -> { }), navigation, responses,
                     new SearchExercisesViewModel(), new SearchExercisesController(input -> { }));

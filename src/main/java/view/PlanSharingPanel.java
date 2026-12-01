@@ -29,7 +29,6 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
-import java.util.function.Supplier;
 
 /** The share and redemption controls for the Workout Plans page. */
 final class PlanSharingPanel extends JPanel {
@@ -40,7 +39,6 @@ final class PlanSharingPanel extends JPanel {
     private final PlanSharingViewModel model;
     private final Consumer<Runnable> run;
     private final Consumer<UUID> refreshPlans;
-    private final Supplier<UUID> currentUser;
     private final LongSupplier sessionGeneration;
 
     private final JButton share = new JButton("Share plan");
@@ -69,13 +67,12 @@ final class PlanSharingPanel extends JPanel {
     private boolean busy;
 
     PlanSharingPanel(PlanSharingController controller, PlanSharingViewModel model, Consumer<Runnable> run,
-                     Consumer<UUID> refreshPlans, Supplier<UUID> currentUser, LongSupplier sessionGeneration) {
+                     Consumer<UUID> refreshPlans, LongSupplier sessionGeneration) {
         super(new BorderLayout(0, 8));
         this.controller = controller;
         this.model = model;
         this.run = run;
         this.refreshPlans = refreshPlans;
-        this.currentUser = currentUser;
         this.sessionGeneration = sessionGeneration;
         setBorder(BorderFactory.createTitledBorder("Share a workout plan"));
 
@@ -123,15 +120,13 @@ final class PlanSharingPanel extends JPanel {
 
     private void connectActions() {
         share.addActionListener(event -> {
-            final UUID viewer = currentUser.get();
             final UUID planId = selectedPlan;
             clearGeneratedCode();
-            dispatch("Generating code...", () -> controller.generate(viewer, planId));
+            dispatch("Generating code...", () -> controller.generate(planId));
         });
         revoke.addActionListener(event -> {
-            final UUID viewer = currentUser.get();
             final UUID planId = selectedPlan;
-            dispatch("Revoking code...", () -> controller.revoke(viewer, planId));
+            dispatch("Revoking code...", () -> controller.revoke(planId));
         });
         copyCode.addActionListener(event -> copyCode());
         redemption.setVisible(false);
@@ -193,21 +188,19 @@ final class PlanSharingPanel extends JPanel {
 
     private void previewCode() {
         final String code = enteredCode.getText();
-        final UUID viewer = currentUser.get();
         clearPreview();
-        dispatch("Opening preview...", () -> controller.preview(viewer, code));
+        dispatch("Opening preview...", () -> controller.preview(code));
     }
 
     private void saveCopy() {
-        final UUID viewer = currentUser.get();
         final String code = enteredCode.getText().strip().toLowerCase(Locale.ROOT);
         final long generation = sessionGeneration.getAsLong();
         final String shownRevision = revision;
-        if (pending == null || !pending.matches(viewer, generation, code)) {
-            pending = new PendingCopy(viewer, generation, code, UUID.randomUUID());
+        if (pending == null || !pending.matches(generation, code)) {
+            pending = new PendingCopy(generation, code, UUID.randomUUID());
         }
         final UUID requestId = pending.id();
-        dispatch("Saving copy...", () -> controller.copy(viewer, code, shownRevision, requestId));
+        dispatch("Saving copy...", () -> controller.copy(code, shownRevision, requestId));
     }
 
     private void dispatch(String message, Runnable operation) {
@@ -286,10 +279,9 @@ final class PlanSharingPanel extends JPanel {
         save.setEnabled(!busy && revision != null);
     }
 
-    private record PendingCopy(UUID viewer, long generation, String code, UUID id) {
-        private boolean matches(UUID currentViewer, long currentGeneration, String currentCode) {
-            return generation == currentGeneration && java.util.Objects.equals(viewer, currentViewer)
-                    && code.equals(currentCode);
+    private record PendingCopy(long generation, String code, UUID id) {
+        private boolean matches(long currentGeneration, String currentCode) {
+            return generation == currentGeneration && code.equals(currentCode);
         }
     }
 }

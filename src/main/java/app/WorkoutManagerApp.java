@@ -15,7 +15,6 @@ import data_access.SupabaseProfileDao;
 import data_access.SupabaseWorkoutDao;
 import data_access.WorkoutXExerciseSearch;
 import entity.Exercise;
-import entity.User;
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.build_ai_plan.BuildAiPlanController;
@@ -110,8 +109,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import java.time.Clock;
-import java.util.UUID;
-import java.util.function.Supplier;
 
 /** Builds the Clean Architecture engine: creates every object and connects each one to its collaborators. */
 public final class WorkoutManagerApp {
@@ -251,7 +248,6 @@ public final class WorkoutManagerApp {
         final PlansViewModel plansModel = new PlansViewModel();
         final PlanEditorViewModel editorModel = new PlanEditorViewModel();
         final PlanSharingViewModel sharingModel = new PlanSharingViewModel();
-        final Supplier<UUID> currentUser = () -> session.currentUser().map(User::getUserID).orElse(null);
         final ListPlansController list = new ListPlansController(
                 new ListPlansInteractor(plans, session, new ListPlansPresenter(plansModel, responses::publish)));
         final OpenPlanPresenter openEditor = new OpenPlanPresenter(editorModel, navigation);
@@ -265,7 +261,7 @@ public final class WorkoutManagerApp {
         final EditPlanController edit = new EditPlanController(new EditPlanInteractor(plans, catalog, session,
                 new EditPlanPresenter(editorModel, navigation, responses::publish)));
         final PlanSharingController share = new PlanSharingController(
-                new PlanSharingInteractor(new SupabasePlanSharingDao(client, session),
+                new PlanSharingInteractor(new SupabasePlanSharingDao(client, session), session,
                         new PlanSharingPresenter(sharingModel, responses)));
         final BuildAiPlanViewModel aiPlanModel = new BuildAiPlanViewModel();
         final BuildAiPlanController buildAiPlan = new BuildAiPlanController(new BuildAiPlanInteractor(
@@ -286,7 +282,7 @@ public final class WorkoutManagerApp {
 
         views.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE,
                 new PlansView(plansModel, list, open, delete, startWorkout, editorModel, navigation,
-                        share, sharingModel, responses, currentUser, buildAiPlan, aiPlanModel));
+                        share, sharingModel, responses, buildAiPlan, aiPlanModel));
         final PlanEditorView editorView = new PlanEditorView(editorModel, create, edit, navigation, responses,
                 pickerModel, pickExercise);
         views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME, editorView,
