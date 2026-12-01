@@ -104,6 +104,7 @@ import use_case.view_exercise_progress.ViewExerciseProgressInteractor;
 import use_case.view_workout_history.ViewWorkoutHistoryInteractor;
 import view.ExerciseLibraryView;
 import view.ExerciseProgressView;
+import view.FontScaler;
 import view.FollowingView;
 import view.HomeView;
 import view.LogInView;
@@ -252,6 +253,8 @@ public final class WorkoutManagerApp {
         frame.setContentPane(views);
         frame.pack();
         frame.setMinimumSize(frame.getSize());
+        // Text grows with the window from this starting size, so full screen isn't full of tiny letters
+        FontScaler.install(frame);
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         logInView.focusFirstField();
