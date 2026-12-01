@@ -66,7 +66,7 @@ final class ExerciseSearchPanel extends JPanel {
     private final JLabel primaryMuscle = new JLabel(" ");
     private final JLabel secondaryMuscles = new JLabel(" ");
     private final JLabel howToHeading = new JLabel("How to");
-    private final JTextArea details = new JTextArea(6, 24);
+    private final JTextArea details = new JTextArea(3, 24);
 
     private List<SearchExercisesState.ExerciseRow> shownRows = List.of();
     private boolean rebuilding;
@@ -159,6 +159,7 @@ final class ExerciseSearchPanel extends JPanel {
         renderer.putClientProperty("html.disable", true);
         resultsTable.setDefaultRenderer(Object.class, renderer);
         final JScrollPane resultsScroll = new JScrollPane(resultsTable);
+        resultsScroll.getViewport().setBackground(Color.WHITE);
         resultsScroll.setPreferredSize(new Dimension(440, 260));
         results.add(resultsScroll, BorderLayout.CENTER);
         return results;
@@ -168,9 +169,12 @@ final class ExerciseSearchPanel extends JPanel {
         card(detailsCard);
         detailsCard.setPreferredSize(new Dimension(300, 0));
 
-        final JPanel text = new JPanel();
+        // Fixed lines on top; the steps take the rest of the height
+        final JPanel text = new JPanel(new BorderLayout(0, 4));
         text.setOpaque(false);
-        text.setLayout(new BoxLayout(text, BoxLayout.PAGE_AXIS));
+        final JPanel lines = new JPanel();
+        lines.setOpaque(false);
+        lines.setLayout(new BoxLayout(lines, BoxLayout.PAGE_AXIS));
         detailsTitle.setName("Exercise name");
         detailsTitle.setFont(detailsTitle.getFont().deriveFont(Font.BOLD, detailsTitle.getFont().getSize2D() + 5));
         detailsSummary.setName("Exercise summary");
@@ -180,21 +184,22 @@ final class ExerciseSearchPanel extends JPanel {
         howToHeading.setFont(howToHeading.getFont().deriveFont(Font.BOLD));
         for (JComponent line : List.of(detailsTitle, detailsSummary, primaryMuscle, secondaryMuscles)) {
             line.setAlignmentX(LEFT_ALIGNMENT);
-            text.add(line);
-            text.add(Box.createVerticalStrut(4));
+            lines.add(line);
+            lines.add(Box.createVerticalStrut(4));
         }
-        text.add(Box.createVerticalStrut(6));
+        lines.add(Box.createVerticalStrut(6));
         howToHeading.setAlignmentX(LEFT_ALIGNMENT);
-        text.add(howToHeading);
-        text.add(Box.createVerticalStrut(4));
+        lines.add(howToHeading);
+        text.add(lines, BorderLayout.NORTH);
 
         details.setName("Exercise details");
         details.setEditable(false);
         details.setLineWrap(true);
         details.setWrapStyleWord(true);
-        final JScrollPane detailsScroll = new JScrollPane(details);
-        detailsScroll.setAlignmentX(LEFT_ALIGNMENT);
-        text.add(detailsScroll);
+        // Text areas default to a monospaced font; the steps read better in the page's font
+        details.setFont(detailsTitle.getFont().deriveFont(Font.PLAIN, primaryMuscle.getFont().getSize2D()));
+        details.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        text.add(new JScrollPane(details), BorderLayout.CENTER);
 
         detailsCard.add(text, BorderLayout.CENTER);
         return detailsCard;

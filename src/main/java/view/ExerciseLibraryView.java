@@ -50,7 +50,7 @@ public final class ExerciseLibraryView extends JPanel {
     private static final Color ERROR_TEXT = new Color(0xB3261E);
 
     // WorkoutX GIFs are square
-    private static final int PICTURE_SIZE = 180;
+    private static final int PICTURE_SIZE = 140;
 
     private final ExerciseSearchPanel search;
     private final PageCalls calls;
