@@ -15,14 +15,18 @@ import use_case.finish_workout.FinishWorkoutOutputData;
 import use_case.start_workout.StartWorkoutOutputData;
 import use_case.workout_common.SetEntry;
 
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.table.TableColumn;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -403,6 +407,41 @@ class LogWorkoutViewTest {
     }
 
     @Test
+    void escapeAfterTextThatIsNotANumberClearsTheErrorTest() throws Exception {
+        buildAndLoad();
+
+        onEdt(() -> {
+            table().editCellAt(0, WEIGHT_COLUMN);
+            ((JTextField) table().getEditorComponent()).setText("abc");
+            assertFalse(table().getCellEditor().stopCellEditing());
+            assertEquals(NOT_NUMBERS, label(view, "Workout status").getText());
+
+            pressEscape();
+
+            assertFalse(table().isEditing());
+            assertEquals(60.0, cell(0, WEIGHT_COLUMN));
+            assertEquals(DEFAULT_STATUS, label(view, "Workout status").getText());
+        });
+    }
+
+    @Test
+    void escapeLeavesOtherMessagesAloneTest() throws Exception {
+        buildAndLoad();
+
+        onEdt(() -> {
+            table().getModel().setValueAt(null, 0, REPS_COLUMN);
+            table().getModel().setValueAt(true, 0, DONE_COLUMN);
+            assertEquals("Error: Enter a weight and reps first.", label(view, "Workout status").getText());
+
+            table().editCellAt(0, WEIGHT_COLUMN);
+            pressEscape();
+
+            assertFalse(table().isEditing());
+            assertEquals("Error: Enter a weight and reps first.", label(view, "Workout status").getText());
+        });
+    }
+
+    @Test
     void clearingACellLeavesItBlankTest() throws Exception {
         buildAndLoad();
 
@@ -629,6 +668,14 @@ class LogWorkoutViewTest {
 
     private Object cell(int row, int column) {
         return table().getModel().getValueAt(row, column);
+    }
+
+    /** Runs whatever the table binds the Escape key to, as pressing it would. */
+    private void pressEscape() {
+        final Object actionName = table().getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .get(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+        table().getActionMap().get(actionName)
+                .actionPerformed(new ActionEvent(table(), ActionEvent.ACTION_PERFORMED, null));
     }
 
     private JList<?> list(String name) {

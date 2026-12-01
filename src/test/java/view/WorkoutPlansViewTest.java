@@ -8,6 +8,8 @@ import entity.User;
 import entity.WorkoutPlan;
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.build_ai_plan.BuildAiPlanController;
+import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
 import interface_adapter.log_workout.StartWorkoutController;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.DeletePlanController;
@@ -111,7 +113,8 @@ class WorkoutPlansViewTest {
                     gateway, sessions, new PlanSharingPresenter(sharingModel, responses)));
             page = new PlansView(plansModel, list, open, new DeletePlanController(input -> { }),
                     new StartWorkoutController(started::add),
-                    editorModel, navigation, controller, sharingModel, responses) {
+                    editorModel, navigation, controller, sharingModel, responses,
+                    new BuildAiPlanController(input -> { }), new BuildAiPlanViewModel()) {
                 @Override
                 void showRedemption(JPanel content) {
                     dialogContent = content;

@@ -27,6 +27,7 @@ import java.awt.Container;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
 import static view.SwingTestSupport.button;
@@ -78,7 +79,7 @@ class AccountViewsTest {
             assertEquals("sam_1", field(register, "Username").getText());
             assertEquals("", field(register, "Password").getText());
             assertEquals("", field(register, "Confirm password").getText());
-            button(register, "Back to Log In").doClick(0);
+            button(register, RegisterView.BACK_TO_LOG_IN).doClick(0);
             assertTrue(logIn.isVisible());
         });
     }
@@ -87,12 +88,6 @@ class AccountViewsTest {
     void leavingSettingsThroughTheSidebarClearsThePasswordForm() throws Exception {
         build(request -> { }, request -> { });
         onEdt(() -> {
-            final SettingsViewModel settingsModel = new SettingsViewModel();
-            final ChangePasswordPresenter presenter = new ChangePasswordPresenter(settingsModel);
-            settings = new SettingsView(settingsModel, new ChangePasswordController(
-                    request -> presenter.prepareFailView("Incorrect current password.")));
-            views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE, settings);
-
             viewManagerModel.setState(HomeViewModel.VIEW_NAME);
             find(views, JToggleButton.class, button -> SettingsViewModel.TITLE.equals(button.getText())).doClick(0);
             assertTrue(settings.isVisible());
@@ -123,7 +118,7 @@ class AccountViewsTest {
         onEdt(() -> {
             field(logIn, "Email").setText("sam@example.test");
             field(logIn, "Password").setText("long enough");
-            button(logIn, "Log In").doClick(0);
+            button(logIn, LogInView.SUBMIT).doClick(0);
         });
 
         await(home::isVisible);
@@ -132,12 +127,15 @@ class AccountViewsTest {
         onEdt(() -> {
             assertEquals("Signed in as Sam", label(home, "Signed in as").getText());
             assertEquals("@sam_1", label(home, "Handle").getText());
-            button(home, "Log Out").doClick(0);
+            find(views, JToggleButton.class, button -> SettingsViewModel.TITLE.equals(button.getText())).doClick(0);
+            button(settings, "Log Out").doClick(0);
         });
 
         await(logIn::isVisible);
         await(() -> status(logIn).equals("You’re signed out."));
-        onEdt(() -> assertEquals("", label(home, "Signed in as").getText()));
+
+        // Home was left while its own load was still out, so it catches up once that load ends (PageCalls)
+        await(() -> label(home, "Signed in as").getText().isEmpty());
     }
 
     @Test
@@ -148,14 +146,18 @@ class AccountViewsTest {
         onEdt(() -> {
             field(logIn, "Email").setText("sam@example.test");
             field(logIn, "Password").setText("long enough");
-            button(logIn, "Log In").doClick(0);
+            button(logIn, LogInView.SUBMIT).doClick(0);
         });
 
-        await(() -> button(logIn, "Log In").isEnabled());
+        await(() -> button(logIn, LogInView.SUBMIT).isEnabled());
 
         onEdt(() -> {
             assertTrue(logIn.isVisible());
             assertTrue(status(logIn).startsWith("Error: "));
+            // Errors stand out from the card's normal text
+            assertNotEquals(logIn.getForeground(),
+                    find(logIn, JTextArea.class, area -> "Form status".equals(area.getName())).getForeground());
+            assertEquals(LogInView.TITLE, label(logIn, "Form title").getText());
         });
     }
 
@@ -164,13 +166,20 @@ class AccountViewsTest {
         onEdt(() -> {
             logIn = new LogInView(logInViewModel, new LogInController(logInUseCase), viewManagerModel);
             register = new RegisterView(registerViewModel, new RegisterController(registerUseCase), viewManagerModel);
-            home = new HomeView(homeViewModel, new LogOutController(logOutPresenter::prepareSuccessView),
-                    new LoadHomeController(() -> { }), viewManagerModel,
+            home = new HomeView(homeViewModel, new LoadHomeController(() -> { }), viewManagerModel,
                     new PageResponses(() -> 0L, (generation, request) -> request.run()));
             views = new ViewManager(viewManagerModel);
             views.addView(LogInViewModel.VIEW_NAME, logIn);
             views.addView(RegisterViewModel.VIEW_NAME, register);
             views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE, home);
+
+            // Change Password always says the current password is wrong, Log Out goes through the real presenter
+            final SettingsViewModel settingsModel = new SettingsViewModel();
+            final ChangePasswordPresenter presenter = new ChangePasswordPresenter(settingsModel);
+            settings = new SettingsView(settingsModel, new ChangePasswordController(
+                    request -> presenter.prepareFailView("Incorrect current password.")),
+                    new LogOutController(logOutPresenter::prepareSuccessView));
+            views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE, settings);
         });
     }
 

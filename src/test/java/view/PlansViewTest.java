@@ -5,10 +5,16 @@ import entity.Exercise;
 import entity.PlannedExercise;
 import entity.User;
 import entity.WorkoutPlan;
+import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.build_ai_plan.BuildAiPlanController;
+import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
+import interface_adapter.log_workout.StartWorkoutController;
 import interface_adapter.plan_editor.DeletePlanController;
 import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.PlanEditorViewModel;
+import interface_adapter.plan_sharing.PlanSharingController;
+import interface_adapter.plan_sharing.PlanSharingViewModel;
 import interface_adapter.plans.ListPlansController;
 import interface_adapter.plans.ListPlansPresenter;
 import interface_adapter.plans.PlansViewModel;
@@ -81,9 +87,13 @@ class PlansViewTest {
             final ListPlansController listPlans = new ListPlansController(new ListPlansInteractor(
                     planStore, () -> Optional.ofNullable(currentUser.get()), countingPresenter));
 
-            // Open and Delete aren't what's tested here, so they do nothing
+            // Only listing is tested here, so every other action does nothing
+            final PageResponses responses = new PageResponses(() -> 0L, (generation, request) -> request.run());
             plansView = new PlansView(plansViewModel, listPlans, new OpenPlanController(input -> { }),
-                    new DeletePlanController(input -> { }), new PlanEditorViewModel(), viewManager);
+                    new DeletePlanController(input -> { }), new StartWorkoutController(input -> { }),
+                    new PlanEditorViewModel(), viewManager,
+                    new PlanSharingController(new NoPlanSharing()), new PlanSharingViewModel(), responses,
+                    new BuildAiPlanController(input -> { }), new BuildAiPlanViewModel());
 
             views = new ViewManager(viewManager);
             views.addView("Log In", new JPanel());

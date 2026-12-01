@@ -76,25 +76,6 @@ public class PlansView extends JPanel {
 
     public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
                      OpenPlanController openPlanController, DeletePlanController deletePlanController,
-                     PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel) {
-        this(plansViewModel, listPlansController, openPlanController, deletePlanController, null,
-                planEditorViewModel, viewManagerModel, null, null, null);
-    }
-
-    /** A null {@code startWorkoutController} leaves out the Start workout button. */
-    public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
-                     OpenPlanController openPlanController, DeletePlanController deletePlanController,
-                     StartWorkoutController startWorkoutController,
-                     PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel,
-                     PlanSharingController sharingController, PlanSharingViewModel sharingModel,
-                     PageResponses responses) {
-        this(plansViewModel, listPlansController, openPlanController, deletePlanController, startWorkoutController,
-                planEditorViewModel, viewManagerModel, sharingController, sharingModel, responses, null, null);
-    }
-
-    /** A null {@code aiPlanController} leaves out Build with AI, which needs {@code responses} to run. */
-    public PlansView(PlansViewModel plansViewModel, ListPlansController listPlansController,
-                     OpenPlanController openPlanController, DeletePlanController deletePlanController,
                      StartWorkoutController startWorkoutController,
                      PlanEditorViewModel planEditorViewModel, ViewManagerModel viewManagerModel,
                      PlanSharingController sharingController, PlanSharingViewModel sharingModel,
@@ -103,15 +84,11 @@ public class PlansView extends JPanel {
         super(new BorderLayout(0, 8));
         this.listPlansController = listPlansController;
         this.responses = responses;
-        sharing = sharingController == null ? null
-                : new PlanSharingPanel(sharingController, responses, this::runSharing);
-        redemption = sharing == null ? null : new RedeemPlanPanel(sharingController, this::runSharing,
-                responses::generation, this::closeRedemption);
-        if (sharing != null) {
-            sharingModel.addPropertyChangeListener(event -> renderSharing((PlanSharingState) event.getNewValue()));
-        }
-        aiPlan = aiPlanController == null || responses == null ? null
-                : new AiPlanPanel(aiPlanViewModel, aiPlanController, this::runAiPlan, this::hideAiPlanDialog);
+        sharing = new PlanSharingPanel(sharingController, responses, this::runSharing);
+        redemption = new RedeemPlanPanel(sharingController, this::runSharing, responses::generation,
+                this::closeRedemption);
+        sharingModel.addPropertyChangeListener(event -> renderSharing((PlanSharingState) event.getNewValue()));
+        aiPlan = new AiPlanPanel(aiPlanViewModel, aiPlanController, this::runAiPlan, this::hideAiPlanDialog);
         setBorder(new EmptyBorder(16, 20, 16, 20));
 
         final JPanel header = new JPanel();
@@ -123,14 +100,7 @@ public class PlansView extends JPanel {
         savedMessage.setName("Saved plan confirmation");
         header.add(feedback);
         header.add(savedMessage);
-        final JPanel pageActions = PlanSharingPanel.row(newPlan);
-        if (aiPlan != null) {
-            pageActions.add(buildWithAi);
-        }
-        if (sharing != null) {
-            pageActions.add(addFromCode);
-        }
-        header.add(pageActions);
+        header.add(PlanSharingPanel.row(newPlan, buildWithAi, addFromCode));
         add(header, BorderLayout.NORTH);
 
         planList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -140,15 +110,11 @@ public class PlansView extends JPanel {
         content.add(planScroll, BorderLayout.CENTER);
         final JPanel planActions = new JPanel(new BorderLayout());
         final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        if (startWorkoutController != null) {
-            actions.add(startWorkout);
-        }
+        actions.add(startWorkout);
         actions.add(editPlan);
         actions.add(deletePlan);
         planActions.add(actions, BorderLayout.NORTH);
-        if (sharing != null) {
-            planActions.add(sharing, BorderLayout.CENTER);
-        }
+        planActions.add(sharing, BorderLayout.CENTER);
         content.add(planActions, BorderLayout.SOUTH);
         add(content, BorderLayout.CENTER);
 
@@ -194,7 +160,7 @@ public class PlansView extends JPanel {
         // Start Workout loads the plan and last time's sets, then switches to the workout screen
         startWorkout.addActionListener(event -> {
             final PlansState.PlanItem selected = selectedPlan();
-            if (selected != null && startWorkoutController != null) {
+            if (selected != null) {
                 run(() -> startWorkoutController.execute(selected.getPlanId()));
             }
         });
@@ -211,16 +177,12 @@ public class PlansView extends JPanel {
                 this::loadPlans,
                 () -> {
                     copiedPlan = null;
-                    if (sharing != null) {
-                        closeRedemption();
-                        sharing.selectPlan(null);
-                        savedMessage.setText("");
-                        sharingModel.setState(new PlanSharingState.Empty());
-                    }
-                    if (aiPlan != null) {
-                        aiPlan.clear();
-                        hideAiPlanDialog();
-                    }
+                    closeRedemption();
+                    sharing.selectPlan(null);
+                    savedMessage.setText("");
+                    sharingModel.setState(new PlanSharingState.Empty());
+                    aiPlan.clear();
+                    hideAiPlanDialog();
                     plansViewModel.setState(PlansState.empty());
                 },
                 () -> plansViewModel.setState(PlansState.empty()));
@@ -255,11 +217,7 @@ public class PlansView extends JPanel {
     }
 
     private void run(Runnable controllerCalls, Runnable onFailure) {
-        if (responses == null) {
-            calls.run(controllerCalls, onFailure);
-        } else {
-            calls.run(controllerCalls, onFailure, responses);
-        }
+        calls.run(controllerCalls, onFailure, responses);
     }
 
     private void runAiPlan(Runnable controllerCall) {
@@ -403,13 +361,9 @@ public class PlansView extends JPanel {
         if (!busy) {
             loadingPlans = false;
         }
-        if (aiPlan != null) {
-            aiPlan.setBusy(busy);
-        }
-        if (sharing != null) {
-            sharing.setBusy(busy);
-            redemption.setBusy(busy);
-        }
+        aiPlan.setBusy(busy);
+        sharing.setBusy(busy);
+        redemption.setBusy(busy);
 
         if (busy) {
             editPlan.setEnabled(false);
@@ -426,10 +380,8 @@ public class PlansView extends JPanel {
         editPlan.setEnabled(planPicked);
         deletePlan.setEnabled(planPicked);
         startWorkout.setEnabled(planPicked);
-        if (sharing != null) {
-            final PlansState.PlanItem selected = selectedPlan();
-            sharing.selectPlan(selected == null ? null : selected.getPlanId());
-        }
+        final PlansState.PlanItem selected = selectedPlan();
+        sharing.selectPlan(selected == null ? null : selected.getPlanId());
     }
 
     // Plan names are typed by the user, so they can't break the list's html
