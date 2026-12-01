@@ -1,8 +1,10 @@
 package app;
 
 import data_access.CachingExerciseSearch;
+import data_access.CuratedExerciseLibrary;
 import data_access.InMemoryExerciseSearch;
 import data_access.InMemorySessionStore;
+import data_access.OpenAiPlanGenerator;
 import data_access.SupabaseAuthDataAccessObject;
 import data_access.SupabaseChangePasswordDataAccessObject;
 import data_access.SupabaseClient;
@@ -12,9 +14,13 @@ import data_access.SupabasePlanSharingDao;
 import data_access.SupabaseProfileDao;
 import data_access.SupabaseWorkoutDao;
 import data_access.WorkoutXExerciseSearch;
+import entity.Exercise;
 import entity.User;
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.build_ai_plan.BuildAiPlanController;
+import interface_adapter.build_ai_plan.BuildAiPlanPresenter;
+import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
 import interface_adapter.exercise_progress.ExerciseProgressController;
 import interface_adapter.exercise_progress.ExerciseProgressPresenter;
 import interface_adapter.exercise_progress.ExerciseProgressViewModel;
@@ -63,6 +69,7 @@ import interface_adapter.workout_history.ViewWorkoutHistoryController;
 import interface_adapter.workout_history.ViewWorkoutHistoryPresenter;
 import interface_adapter.workout_history.WorkoutHistoryViewModel;
 import interface_adapter.workout_summary.WorkoutSummaryViewModel;
+import use_case.build_ai_plan.BuildAiPlanInteractor;
 import use_case.change_password.ChangePasswordInteractor;
 import use_case.create_plan.CreatePlanInteractor;
 import use_case.delete_plan.DeletePlanInteractor;
@@ -109,19 +116,35 @@ import java.util.function.Supplier;
 /** Builds the Clean Architecture engine: creates every object and connects each one to its collaborators. */
 public final class WorkoutManagerApp {
     static final String WORKOUTX_KEY_SETTING = "WORKOUTX_API_KEY";
+    // Read only from the environment: unlike Supabase's publishable key, an OpenAI key must never be bundled
+    static final String OPENAI_KEY_SETTING = "OPENAI_API_KEY";
 
     private WorkoutManagerApp() { }
 
-    /** The exercise library the app searches, and the lookup that turns a picked exercise's ID back into it. */
-    record ExerciseLibrary(ExerciseSearchDataAccessInterface search, ExerciseLookupDataAccessInterface lookup) {
+    /**
+     * The exercise library the app searches, the curated exercises Build with AI picks from, and the lookup that
+     * turns a plan's exercise ID back into an exercise. The lookup checks the curated exercises first, so an AI
+     * draft can be saved whichever library is in use.
+     */
+    record ExerciseLibrary(ExerciseSearchDataAccessInterface search, ExerciseLookupDataAccessInterface lookup,
+                           CuratedExerciseLibrary curated) {
         /** WorkoutX behind a cache when the key is set, otherwise the built-in exercises so the app still works. */
         static ExerciseLibrary fromEnvironment(String apiKey) {
+            final CuratedExerciseLibrary curated = CuratedExerciseLibrary.bundled();
             if (apiKey == null || apiKey.isBlank()) {
                 final InMemoryExerciseSearch builtIn = new InMemoryExerciseSearch();
-                return new ExerciseLibrary(builtIn, builtIn);
+                return new ExerciseLibrary(builtIn, curatedFirst(curated, builtIn), curated);
             }
             final WorkoutXExerciseSearch workoutX = new WorkoutXExerciseSearch(apiKey.strip());
-            return new ExerciseLibrary(new CachingExerciseSearch(workoutX), workoutX);
+            return new ExerciseLibrary(new CachingExerciseSearch(workoutX), curatedFirst(curated, workoutX), curated);
+        }
+
+        private static ExerciseLookupDataAccessInterface curatedFirst(CuratedExerciseLibrary curated,
+                                                                      ExerciseLookupDataAccessInterface library) {
+            return exerciseId -> {
+                final Exercise exercise = curated.findById(exerciseId);
+                return exercise != null ? exercise : library.findById(exerciseId);
+            };
         }
     }
 
@@ -244,6 +267,10 @@ public final class WorkoutManagerApp {
         final PlanSharingController share = new PlanSharingController(
                 new PlanSharingInteractor(new SupabasePlanSharingDao(client, session),
                         new PlanSharingPresenter(sharingModel, responses)));
+        final BuildAiPlanViewModel aiPlanModel = new BuildAiPlanViewModel();
+        final BuildAiPlanController buildAiPlan = new BuildAiPlanController(new BuildAiPlanInteractor(
+                new OpenAiPlanGenerator(System.getenv(OPENAI_KEY_SETTING)), library.curated(),
+                new BuildAiPlanPresenter(aiPlanModel, editorModel, navigation, responses::publish)));
         final SearchExercisesViewModel pickerModel = new SearchExercisesViewModel();
         final SearchExercisesController pickExercise = new SearchExercisesController(new SearchExercisesInteractor(
                 library.search(), new SearchExercisesPresenter(pickerModel, responses::publish)));
@@ -259,7 +286,7 @@ public final class WorkoutManagerApp {
 
         views.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE,
                 new PlansView(plansModel, list, open, delete, startWorkout, editorModel, navigation,
-                        share, sharingModel, responses, currentUser));
+                        share, sharingModel, responses, currentUser, buildAiPlan, aiPlanModel));
         views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
                 new PlanEditorView(editorModel, create, edit, navigation, responses, pickerModel, pickExercise));
         views.addSignedInDetailView(LogWorkoutViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,

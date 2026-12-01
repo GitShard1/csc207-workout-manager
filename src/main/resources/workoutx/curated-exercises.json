@@ -1,0 +1,634 @@
+{
+  "total": 30,
+  "count": 30,
+  "data": [
+    {
+      "id": "0025",
+      "name": "Barbell Bench Press",
+      "bodyPart": "Chest",
+      "equipment": "Barbell",
+      "target": "Pectorals",
+      "secondaryMuscles": [
+        "Triceps",
+        "Shoulders"
+      ],
+      "mechanic": "compound",
+      "description": "Barbell Bench Press is a intermediate multi-joint compound pushing exercise targeting the Pectorals in the Chest region. Performed using barbell, it falls under the strength category. Secondary muscles engaged include Triceps and Shoulders.",
+      "instructions": [
+        "Lie flat on a bench with your feet flat on the ground and your back pressed against the bench.",
+        "Grasp the barbell with an overhand grip slightly wider than shoulder-width apart.",
+        "Lift the barbell off the rack and hold it directly above your chest with your arms fully extended.",
+        "Lower the barbell slowly towards your chest, keeping your elbows tucked in.",
+        "Pause for a moment when the barbell touches your chest.",
+        "Push the barbell back up to the starting position by extending your arms.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0289",
+      "name": "Dumbbell Bench Press",
+      "bodyPart": "Chest",
+      "equipment": "Dumbbell",
+      "target": "Pectorals",
+      "secondaryMuscles": [
+        "Triceps",
+        "Shoulders"
+      ],
+      "mechanic": "compound",
+      "description": "Dumbbell Bench Press is a intermediate multi-joint compound pushing exercise targeting the Pectorals in the Chest region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Triceps and Shoulders.",
+      "instructions": [
+        "Lie flat on a bench with your feet flat on the ground and your back pressed against the bench.",
+        "Hold a dumbbell in each hand, with your palms facing forward and your arms extended above your chest.",
+        "Lower the dumbbells slowly to the sides of your chest, keeping your elbows at a 90-degree angle.",
+        "Pause for a moment, then push the dumbbells back up to the starting position, fully extending your arms.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0662",
+      "name": "Push-up",
+      "bodyPart": "Chest",
+      "equipment": "Body Weight",
+      "target": "Pectorals",
+      "secondaryMuscles": [
+        "Triceps",
+        "Deltoids",
+        "Core"
+      ],
+      "mechanic": "compound",
+      "description": "Push-up is a intermediate multi-joint compound pushing exercise targeting the Pectorals in the Chest region. Performed using bodyweight, it falls under the strength category. Secondary muscles engaged include Triceps and Deltoids.",
+      "instructions": [
+        "Start in a high plank position with your hands slightly wider than shoulder-width apart and your feet together.",
+        "Engage your core and lower your body towards the ground by bending your elbows, keeping your body in a straight line.",
+        "Pause for a moment when your chest is just above the ground, then push yourself back up to the starting position by straightening your arms.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0652",
+      "name": "Pull-up",
+      "bodyPart": "Back",
+      "equipment": "Body Weight",
+      "target": "Lats",
+      "secondaryMuscles": [
+        "Biceps",
+        "Forearms"
+      ],
+      "mechanic": "compound",
+      "description": "Pull-up is a advanced multi-joint compound pulling exercise targeting the Lats in the Back region. Performed using bodyweight, it falls under the strength category. Secondary muscles engaged include Biceps and Forearms.",
+      "instructions": [
+        "Hang from a pull-up bar with your palms facing away from you and your arms fully extended.",
+        "Engage your core and squeeze your shoulder blades together.",
+        "Pull your body up towards the bar by bending your elbows and bringing your chest towards the bar.",
+        "Pause at the top of the movement, then slowly lower your body back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0027",
+      "name": "Barbell Bent Over Row",
+      "bodyPart": "Back",
+      "equipment": "Barbell",
+      "target": "Upper Back",
+      "secondaryMuscles": [
+        "Biceps",
+        "Forearms"
+      ],
+      "mechanic": "compound",
+      "description": "Barbell Bent Over Row is a intermediate multi-joint compound pulling exercise targeting the Upper Back in the Back region. Performed using barbell, it falls under the strength category. Secondary muscles engaged include Biceps and Forearms.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart and knees slightly bent.",
+        "Bend forward at the hips while keeping your back straight and chest up.",
+        "Grasp the barbell with an overhand grip, hands slightly wider than shoulder-width apart.",
+        "Pull the barbell towards your lower chest by retracting your shoulder blades and squeezing your back muscles.",
+        "Pause for a moment at the top, then slowly lower the barbell back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0198",
+      "name": "Cable Pulldown",
+      "bodyPart": "Back",
+      "equipment": "Cable",
+      "target": "Lats",
+      "secondaryMuscles": [
+        "Biceps",
+        "Forearms"
+      ],
+      "mechanic": "compound",
+      "description": "Cable Pulldown is a intermediate multi-joint compound pulling exercise targeting the Lats in the Back region. Performed using cable, it falls under the strength category. Secondary muscles engaged include Biceps and Forearms.",
+      "instructions": [
+        "Adjust the cable pulldown machine so that the seat is at a comfortable height and the knee pad is secured.",
+        "Sit on the seat with your back straight and your feet flat on the ground.",
+        "Grasp the cable bar with an overhand grip, slightly wider than shoulder-width apart.",
+        "Lean back slightly and engage your core.",
+        "Pull the cable bar down towards your chest, squeezing your shoulder blades together.",
+        "Pause for a moment at the bottom of the movement, then slowly release the bar back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0180",
+      "name": "Cable Low Seated Row",
+      "bodyPart": "Back",
+      "equipment": "Cable",
+      "target": "Upper Back",
+      "secondaryMuscles": [
+        "Biceps",
+        "Forearms"
+      ],
+      "mechanic": "compound",
+      "description": "Cable Low Seated Row is a intermediate multi-joint compound pulling exercise targeting the Upper Back in the Back region. Performed using cable, it falls under the strength category. Secondary muscles engaged include Biceps and Forearms.",
+      "instructions": [
+        "Sit on the machine with your feet flat on the footrests and your knees slightly bent.",
+        "Grasp the handles with an overhand grip, palms facing down.",
+        "Keep your back straight and lean slightly forward, maintaining a slight bend in your elbows.",
+        "Pull the handles towards your body, squeezing your shoulder blades together.",
+        "Pause for a moment at the peak of the movement, then slowly release the handles back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0405",
+      "name": "Dumbbell Seated Shoulder Press",
+      "bodyPart": "Shoulders",
+      "equipment": "Dumbbell",
+      "target": "Delts",
+      "secondaryMuscles": [
+        "Triceps",
+        "Upper Back"
+      ],
+      "mechanic": "compound",
+      "description": "Dumbbell Seated Shoulder Press is a intermediate multi-joint compound pushing exercise targeting the Delts in the Shoulders region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Triceps and Upper Back.",
+      "instructions": [
+        "Sit on a bench with a dumbbell in each hand, resting on your thighs.",
+        "Raise the dumbbells to shoulder height, palms facing forward.",
+        "Press the dumbbells upward until your arms are fully extended overhead.",
+        "Pause for a moment at the top, then slowly lower the dumbbells back to shoulder height.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0334",
+      "name": "Dumbbell Lateral Raise",
+      "bodyPart": "Shoulders",
+      "equipment": "Dumbbell",
+      "target": "Delts",
+      "secondaryMuscles": [
+        "Traps"
+      ],
+      "mechanic": "isolation",
+      "description": "Dumbbell Lateral Raise is a beginner single-joint isolation pushing exercise targeting the Delts in the Shoulders region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Traps.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart and hold a dumbbell in each hand, palms facing your body.",
+        "Keep your back straight and engage your core.",
+        "Raise your arms out to the sides until they are parallel to the floor, keeping a slight bend in your elbows.",
+        "Pause for a moment at the top, then slowly lower your arms back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0603",
+      "name": "Lever Shoulder Press",
+      "bodyPart": "Shoulders",
+      "equipment": "Leverage Machine",
+      "target": "Delts",
+      "secondaryMuscles": [
+        "Triceps",
+        "Chest"
+      ],
+      "mechanic": "compound",
+      "description": "Lever Shoulder Press is a intermediate multi-joint compound pushing exercise targeting the Delts in the Shoulders region. Performed using leverage machine, it falls under the strength category. Secondary muscles engaged include Triceps and Chest.",
+      "instructions": [
+        "Adjust the seat height and position yourself on the machine with your back against the backrest.",
+        "Grasp the handles with an overhand grip and position your hands at shoulder level.",
+        "Push the handles upward until your arms are fully extended, but do not lock your elbows.",
+        "Pause for a moment at the top, then slowly lower the handles back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0294",
+      "name": "Dumbbell Biceps Curl",
+      "bodyPart": "Upper Arms",
+      "equipment": "Dumbbell",
+      "target": "Biceps",
+      "secondaryMuscles": [
+        "Forearms"
+      ],
+      "mechanic": "isolation",
+      "description": "Dumbbell Biceps Curl is a beginner single-joint isolation pulling exercise targeting the Biceps in the Upper Arms region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Forearms.",
+      "instructions": [
+        "Stand up straight with a dumbbell in each hand, palms facing forward and arms fully extended.",
+        "Keeping your upper arms stationary, exhale and curl the weights while contracting your biceps.",
+        "Continue to raise the weights until your biceps are fully contracted and the dumbbells are at shoulder level.",
+        "Hold the contracted position for a brief pause as you squeeze your biceps.",
+        "Inhale and slowly begin to lower the dumbbells back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0313",
+      "name": "Dumbbell Hammer Curl",
+      "bodyPart": "Upper Arms",
+      "equipment": "Dumbbell",
+      "target": "Biceps",
+      "secondaryMuscles": [
+        "Forearms"
+      ],
+      "mechanic": "isolation",
+      "description": "Dumbbell Hammer Curl is a beginner single-joint isolation pulling exercise targeting the Biceps in the Upper Arms region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Forearms.",
+      "instructions": [
+        "Stand up straight with a dumbbell in each hand, palms facing your torso.",
+        "Keep your elbows close to your torso and rotate the palms of your hands until they are facing forward.",
+        "This will be your starting position.",
+        "Now, keeping the upper arms stationary, exhale and curl the weights while contracting your biceps.",
+        "Continue to raise the weights until your biceps are fully contracted and the dumbbells are at shoulder level.",
+        "Hold the contracted position for a brief pause as you squeeze your biceps.",
+        "Then, inhale and slowly begin to lower the dumbbells back to the starting position.",
+        "Repeat for the recommended amount of repetitions."
+      ]
+    },
+    {
+      "id": "0201",
+      "name": "Cable Pushdown",
+      "bodyPart": "Upper Arms",
+      "equipment": "Cable",
+      "target": "Triceps",
+      "secondaryMuscles": [
+        "Forearms"
+      ],
+      "mechanic": "isolation",
+      "description": "Cable Pushdown is a intermediate single-joint isolation pushing exercise targeting the Triceps in the Upper Arms region. Performed using cable, it falls under the strength category. Secondary muscles engaged include Forearms.",
+      "instructions": [
+        "Attach a straight bar to a high pulley cable machine.",
+        "Stand facing the machine with your feet shoulder-width apart and a slight bend in your knees.",
+        "Grasp the bar with an overhand grip, hands shoulder-width apart.",
+        "Keep your elbows close to your sides and your upper arms stationary.",
+        "Exhale and push the bar down until your elbows are fully extended.",
+        "Pause for a moment, then inhale and slowly return the bar to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0364",
+      "name": "Dumbbell One Arm Wrist Curl",
+      "bodyPart": "Lower Arms",
+      "equipment": "Dumbbell",
+      "target": "Forearms",
+      "secondaryMuscles": [
+        "Biceps",
+        "Brachialis"
+      ],
+      "mechanic": "isolation",
+      "description": "Dumbbell One Arm Wrist Curl is a beginner single-joint isolation pulling exercise targeting the Forearms in the Lower Arms region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Biceps and Brachialis.",
+      "instructions": [
+        "Sit on a bench or chair with your feet flat on the ground.",
+        "Hold a dumbbell in one hand with an underhand grip, resting your forearm on your thigh.",
+        "Allow your wrist to extend, letting the dumbbell roll down towards your fingers.",
+        "Slowly curl your wrist back up, bringing the dumbbell towards your forearm.",
+        "Repeat for the desired number of repetitions, then switch to the other hand."
+      ]
+    },
+    {
+      "id": "0043",
+      "name": "Barbell Full Squat",
+      "bodyPart": "Upper Legs",
+      "equipment": "Barbell",
+      "target": "Glutes",
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Hamstrings",
+        "Calves",
+        "Core"
+      ],
+      "mechanic": "compound",
+      "description": "Barbell Full Squat is a intermediate multi-joint compound pushing exercise targeting the Glutes in the Upper Legs region. Performed using barbell, it falls under the strength category. Secondary muscles engaged include Quadriceps and Hamstrings.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart, toes slightly turned out.",
+        "Hold the barbell across your upper back, resting it on your traps or rear delts.",
+        "Engage your core and keep your chest up as you begin to lower your body down.",
+        "Bend at the knees and hips, pushing your hips back and down as if sitting into a chair.",
+        "Lower yourself until your thighs are parallel to the ground or slightly below.",
+        "Keep your knees in line with your toes and your weight in your heels.",
+        "Drive through your heels to stand back up, extending your hips and knees.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0032",
+      "name": "Barbell Deadlift",
+      "bodyPart": "Upper Legs",
+      "equipment": "Barbell",
+      "target": "Glutes",
+      "secondaryMuscles": [
+        "Hamstrings",
+        "Lower Back"
+      ],
+      "mechanic": "compound",
+      "description": "Barbell Deadlift is a intermediate multi-joint compound pulling exercise targeting the Glutes in the Upper Legs region. Performed using barbell, it falls under the strength category. Secondary muscles engaged include Hamstrings and Lower Back.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart and the barbell on the ground in front of you.",
+        "Bend your knees and hinge at the hips to lower your torso and grip the barbell with an overhand grip, hands slightly wider than shoulder-width apart.",
+        "Keep your back straight and chest lifted as you drive through your heels to lift the barbell off the ground, extending your hips and knees.",
+        "As you stand up straight, squeeze your glutes and keep your core engaged.",
+        "Lower the barbell back down to the ground by bending at the hips and knees, keeping your back straight.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0085",
+      "name": "Barbell Romanian Deadlift",
+      "bodyPart": "Upper Legs",
+      "equipment": "Barbell",
+      "target": "Glutes",
+      "secondaryMuscles": [
+        "Hamstrings",
+        "Lower Back"
+      ],
+      "mechanic": "compound",
+      "description": "Barbell Romanian Deadlift is a intermediate multi-joint compound pulling exercise targeting the Glutes in the Upper Legs region. Performed using barbell, it falls under the strength category. Secondary muscles engaged include Hamstrings and Lower Back.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart and your toes pointing forward.",
+        "Hold the barbell with an overhand grip, hands slightly wider than shoulder-width apart.",
+        "Bend at the hips, keeping your back straight and your knees slightly bent.",
+        "Lower the barbell towards the ground, keeping it close to your body.",
+        "Feel the stretch in your hamstrings as you lower the barbell.",
+        "Once you feel a stretch in your hamstrings, push your hips forward and stand up straight.",
+        "Squeeze your glutes at the top of the movement.",
+        "Lower the barbell back down to the starting position and repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0739",
+      "name": "Sled 45° Leg Press",
+      "bodyPart": "Upper Legs",
+      "equipment": "Sled Machine",
+      "target": "Glutes",
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Hamstrings",
+        "Calves"
+      ],
+      "mechanic": "compound",
+      "description": "Sled 45° Leg Press is a intermediate multi-joint compound pushing exercise targeting the Glutes in the Upper Legs region. Performed using sled machine, it falls under the strength category. Secondary muscles engaged include Quadriceps, Hamstrings, and Calves.",
+      "instructions": [
+        "Adjust the seat and footplate of the sled machine to a comfortable position.",
+        "Sit on the sled machine with your back against the backrest and your feet shoulder-width apart on the footplate.",
+        "Grip the handles on the sides of the seat for stability.",
+        "Push the footplate away from your body by extending your legs, keeping your heels on the footplate.",
+        "Continue pushing until your legs are almost fully extended, but without locking your knees.",
+        "Pause for a moment at the top of the movement, then slowly lower the footplate back towards your body by bending your knees.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0585",
+      "name": "Lever Leg Extension",
+      "bodyPart": "Upper Legs",
+      "equipment": "Leverage Machine",
+      "target": "Quads",
+      "secondaryMuscles": [
+        "Hamstrings"
+      ],
+      "mechanic": "isolation",
+      "description": "Lever Leg Extension is a intermediate single-joint isolation pushing exercise targeting the Quads in the Upper Legs region. Performed using leverage machine, it falls under the strength category. Secondary muscles engaged include Hamstrings.",
+      "instructions": [
+        "Adjust the seat height and backrest of the machine to fit your body.",
+        "Sit on the machine with your back against the backrest and your feet on the footpad.",
+        "Grasp the handles or sidebars for stability.",
+        "Extend your legs forward by straightening your knees, lifting the weight.",
+        "Pause for a moment at the top, then slowly lower the weight back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0586",
+      "name": "Lever Lying Leg Curl",
+      "bodyPart": "Upper Legs",
+      "equipment": "Leverage Machine",
+      "target": "Hamstrings",
+      "secondaryMuscles": [
+        "Calves"
+      ],
+      "mechanic": "isolation",
+      "description": "Lever Lying Leg Curl is a beginner single-joint isolation pulling exercise targeting the Hamstrings in the Upper Legs region. Performed using leverage machine, it falls under the strength category. Secondary muscles engaged include Calves.",
+      "instructions": [
+        "Adjust the machine to fit your body and select the desired weight.",
+        "Lie face down on the machine with your legs straight and your heels against the padded lever.",
+        "Grasp the handles or the sides of the machine for stability.",
+        "Keeping your upper body stationary, exhale and curl your legs up as far as possible without lifting your hips off the pad.",
+        "Hold the contracted position for a brief pause as you squeeze your hamstrings.",
+        "Inhale and slowly lower the lever back to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0336",
+      "name": "Dumbbell Lunge",
+      "bodyPart": "Upper Legs",
+      "equipment": "Dumbbell",
+      "target": "Glutes",
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Hamstrings",
+        "Calves"
+      ],
+      "mechanic": "compound",
+      "description": "Dumbbell Lunge is a intermediate multi-joint compound pushing exercise targeting the Glutes in the Upper Legs region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Quadriceps and Hamstrings.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart, holding a dumbbell in each hand.",
+        "Take a step forward with your right foot, lowering your body into a lunge position.",
+        "Keep your back straight and your chest up as you lower your body.",
+        "Push through your right heel to return to the starting position.",
+        "Repeat with your left leg.",
+        "Alternate legs for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0417",
+      "name": "Dumbbell Standing Calf Raise",
+      "bodyPart": "Lower Legs",
+      "equipment": "Dumbbell",
+      "target": "Calves",
+      "secondaryMuscles": [
+        "Ankles"
+      ],
+      "mechanic": "isolation",
+      "description": "Dumbbell Standing Calf Raise is a beginner single-joint isolation pushing exercise targeting the Calves in the Lower Legs region. Performed using dumbbell, it falls under the strength category. Secondary muscles engaged include Ankles.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart, holding a dumbbell in each hand.",
+        "Raise your heels off the ground as high as possible, using your calves.",
+        "Pause for a moment at the top, then slowly lower your heels back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "1373",
+      "name": "Bodyweight Standing Calf Raise",
+      "bodyPart": "Lower Legs",
+      "equipment": "Body Weight",
+      "target": "Calves",
+      "secondaryMuscles": [
+        "Ankles",
+        "Feet"
+      ],
+      "mechanic": "isolation",
+      "description": "Bodyweight Standing Calf Raise is a beginner single-joint isolation pushing exercise targeting the Calves in the Lower Legs region. Performed using bodyweight, it falls under the strength category. Secondary muscles engaged include Ankles and Feet.",
+      "instructions": [
+        "Stand with your feet shoulder-width apart, toes pointing forward.",
+        "Place your hands on a wall or stable surface for balance.",
+        "Slowly raise your heels off the ground, lifting your body weight onto the balls of your feet.",
+        "Pause for a moment at the top, then slowly lower your heels back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "5202",
+      "name": "Front Plank",
+      "bodyPart": "Waist",
+      "equipment": "Body Weight",
+      "target": "Abs",
+      "secondaryMuscles": [
+        "Shoulders",
+        "Glutes",
+        "Lower Back"
+      ],
+      "mechanic": "isolation",
+      "description": "Front Plank is a beginner single-joint isolation static exercise targeting the Abs in the Waist region. Performed using bodyweight, it builds core stability and endurance. Secondary muscles engaged include Shoulders, Glutes and Lower Back.",
+      "instructions": [
+        "Lie face down on the floor.",
+        "Place your forearms on the ground with elbows directly below your shoulders.",
+        "Push up onto your forearms and toes, keeping your body in a straight line from head to heels.",
+        "Engage your core and squeeze your glutes to prevent your hips from sagging or rising.",
+        "Keep your neck neutral — look at the floor just ahead of your hands.",
+        "Hold the position for the desired duration, breathing steadily throughout."
+      ]
+    },
+    {
+      "id": "0472",
+      "name": "Hanging Leg Raise",
+      "bodyPart": "Waist",
+      "equipment": "Body Weight",
+      "target": "Abs",
+      "secondaryMuscles": [
+        "Hip Flexors"
+      ],
+      "mechanic": "isolation",
+      "description": "Hanging Leg Raise is a beginner single-joint isolation pushing exercise targeting the Abs in the Waist region. Performed using bodyweight, it falls under the strength category. Secondary muscles engaged include Hip Flexors.",
+      "instructions": [
+        "Hang from a pull-up bar with your arms fully extended and your palms facing away from you.",
+        "Engage your core and bend your knees, drawing them up toward your chest.",
+        "Continue lifting until your thighs are at least parallel to the ground, curling your hips underneath you at the top.",
+        "Pause for a moment at the top, then slowly lower your legs back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0274",
+      "name": "Crunch Floor",
+      "bodyPart": "Waist",
+      "equipment": "Body Weight",
+      "target": "Abs",
+      "secondaryMuscles": [
+        "Hip Flexors"
+      ],
+      "mechanic": "isolation",
+      "description": "Crunch Floor is a beginner single-joint isolation pushing exercise targeting the Abs in the Waist region. Performed using bodyweight, it falls under the cardio category. Secondary muscles engaged include Hip Flexors.",
+      "instructions": [
+        "Lie flat on your back with your knees bent and feet flat on the ground.",
+        "Place your hands behind your head with your elbows pointing outwards.",
+        "Engage your abs and lift your shoulders off the ground, curling forward towards your knees.",
+        "Pause for a moment at the top, then slowly lower your shoulders back down to the starting position.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "1160",
+      "name": "Burpee",
+      "bodyPart": "Cardio",
+      "equipment": "Body Weight",
+      "target": "Cardiovascular System",
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Hamstrings",
+        "Calves",
+        "Shoulders",
+        "Chest"
+      ],
+      "mechanic": "compound",
+      "description": "Burpee is a intermediate multi-joint compound pushing exercise targeting the Cardiovascular System in the Cardio region. Performed using bodyweight, it falls under the cardio category. Secondary muscles engaged include Quadriceps and Hamstrings.",
+      "instructions": [
+        "Start in a standing position with your feet shoulder-width apart.",
+        "Lower your body into a squat position by bending your knees and placing your hands on the floor in front of you.",
+        "Kick your feet back into a push-up position.",
+        "Perform a push-up, keeping your body in a straight line.",
+        "Jump your feet back into the squat position.",
+        "Jump up explosively, reaching your arms overhead.",
+        "Land softly and immediately lower back into a squat position to begin the next repetition."
+      ]
+    },
+    {
+      "id": "0630",
+      "name": "Mountain Climber",
+      "bodyPart": "Cardio",
+      "equipment": "Body Weight",
+      "target": "Cardiovascular System",
+      "secondaryMuscles": [
+        "Core",
+        "Shoulders",
+        "Triceps"
+      ],
+      "mechanic": "compound",
+      "description": "Mountain Climber is a intermediate multi-joint compound pushing exercise targeting the Cardiovascular System in the Cardio region. Performed using bodyweight, it falls under the cardio category. Secondary muscles engaged include Core and Shoulders.",
+      "instructions": [
+        "Start in a high plank position with your hands directly under your shoulders and your body in a straight line.",
+        "Engage your core and bring your right knee towards your chest, then quickly switch and bring your left knee towards your chest.",
+        "Continue alternating legs in a running motion, keeping your hips low and your core engaged.",
+        "Maintain a steady pace and breathe evenly throughout the exercise.",
+        "Repeat for the desired number of repetitions."
+      ]
+    },
+    {
+      "id": "0685",
+      "name": "Run",
+      "bodyPart": "Cardio",
+      "equipment": "Body Weight",
+      "target": "Cardiovascular System",
+      "secondaryMuscles": [
+        "Quadriceps",
+        "Hamstrings",
+        "Calves"
+      ],
+      "mechanic": "compound",
+      "description": "Run is a beginner multi-joint compound pushing exercise targeting the Cardiovascular System in the Cardio region. Performed using bodyweight, it falls under the cardio category. Secondary muscles engaged include Quadriceps and Hamstrings.",
+      "instructions": [
+        "Start by standing upright with your feet hip-width apart.",
+        "Engage your core and keep your upper body relaxed and tall.",
+        "Begin jogging in place, driving your knees up toward your chest and landing softly on the balls of your feet.",
+        "Pump your arms in rhythm with your legs and maintain a steady, controlled pace.",
+        "Continue jogging in place for the desired duration, breathing deeply throughout."
+      ]
+    },
+    {
+      "id": "1403",
+      "name": "Neck Side Stretch",
+      "bodyPart": "Neck",
+      "equipment": "Body Weight",
+      "target": "Levator Scapulae",
+      "secondaryMuscles": [
+        "Trapezius",
+        "Sternocleidomastoid"
+      ],
+      "mechanic": "compound",
+      "description": "Neck Side Stretch is a beginner multi-joint compound pushing exercise targeting the Levator Scapulae in the Neck region. Performed using bodyweight, it falls under the flexibility category. Secondary muscles engaged include Trapezius and Sternocleidomastoid.",
+      "instructions": [
+        "Stand or sit up straight with your shoulders relaxed.",
+        "Tilt your head to one side, bringing your ear towards your shoulder.",
+        "Hold the stretch for 15-30 seconds.",
+        "Repeat on the other side.",
+        "Perform 2-4 sets on each side."
+      ]
+    }
+  ]
+}
