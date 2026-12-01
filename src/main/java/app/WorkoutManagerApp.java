@@ -287,8 +287,10 @@ public final class WorkoutManagerApp {
         views.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE,
                 new PlansView(plansModel, list, open, delete, startWorkout, editorModel, navigation,
                         share, sharingModel, responses, currentUser, buildAiPlan, aiPlanModel));
-        views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME,
-                new PlanEditorView(editorModel, create, edit, navigation, responses, pickerModel, pickExercise));
+        final PlanEditorView editorView = new PlanEditorView(editorModel, create, edit, navigation, responses,
+                pickerModel, pickExercise);
+        views.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME, editorView,
+                editorView::confirmLeave);
         final LogWorkoutView workoutView = new LogWorkoutView(workoutModel, finishWorkout, navigation);
         views.addSignedInDetailView(LogWorkoutViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME, workoutView,
                 workoutView::confirmLeave);

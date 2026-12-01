@@ -23,8 +23,10 @@ import use_case.open_plan.OpenPlanOutputData;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -35,6 +37,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -396,6 +399,91 @@ class PlanEditorViewTest {
     }
 
     @Test
+    void leavingAnEditedPlanAsksAndStaysWhenRefusedTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).getModel().setValueAt(12, 0, REPS_COLUMN);
+            assertFalse(view.confirmLeave());
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> assertEquals(12, table(view).getModel().getValueAt(0, REPS_COLUMN)));
+    }
+
+    @Test
+    void leavingAnEditedPlanConfirmedTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = true;
+        onEdt(() -> {
+            field(view, "Plan name").setText("Something else");
+            assertTrue(view.confirmLeave());
+        });
+
+        assertEquals(1, discardAsked);
+
+        // The sidebar moves to the next screen, not the view
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+    }
+
+    @Test
+    void leavingAnUnchangedPlanDoesNotAskTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> assertTrue(view.confirmLeave()));
+
+        assertEquals(0, discardAsked);
+    }
+
+    @Test
+    void sidebarAsksBeforeLeavingAnEditedPlanTest() throws Exception {
+        final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
+        final AtomicReference<ViewManager> views = new AtomicReference<>();
+        onEdt(() -> {
+            view = new PlanEditorView(viewModel, new CreatePlanController(request -> { }), editController,
+                    viewManagerModel, responses) {
+                @Override
+                boolean confirmDiscard() {
+                    discardAsked++;
+                    return discardConfirmed;
+                }
+            };
+            final ViewManager viewManager = new ViewManager(viewManagerModel);
+            viewManager.addSignedInView(HomeViewModel.VIEW_NAME, "Dashboard", new JPanel());
+            viewManager.addSignedInView(PlansViewModel.VIEW_NAME, PlansViewModel.TITLE, new JPanel());
+            viewManager.addSignedInDetailView(PlanEditorViewModel.VIEW_NAME, PlansViewModel.VIEW_NAME, view,
+                    view::confirmLeave);
+            views.set(viewManager);
+        });
+        onEdt(() -> openController.execute(PLAN_ID));
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).getModel().setValueAt(12, 0, REPS_COLUMN);
+            sidebarButton(views.get(), "Dashboard").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> {
+            assertEquals(12, table(view).getModel().getValueAt(0, REPS_COLUMN));
+            assertFalse(sidebarButton(views.get(), "Dashboard").isSelected());
+        });
+
+        discardConfirmed = true;
+        onEdt(() -> sidebarButton(views.get(), "Dashboard").doClick(0));
+
+        assertEquals(2, discardAsked);
+        assertEquals(HomeViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlanEditorState.empty(), viewModel.getState());
+        onEdt(() -> {
+            assertEquals("", field(view, "Plan name").getText());
+            assertEquals(0, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
     void createAfterCancellingAnEditIsBlankTest() throws Exception {
         buildAndLoad();
         onEdt(() -> button(view, "Cancel").doClick(0));
@@ -507,6 +595,10 @@ class PlanEditorViewTest {
 
     private static JButton button(Container container, String text) {
         return find(container, JButton.class, button -> text.equals(button.getText()));
+    }
+
+    private static JToggleButton sidebarButton(Container container, String text) {
+        return find(container, JToggleButton.class, button -> text.equals(button.getText()));
     }
 
     private static JTable table(Container container) {

@@ -349,8 +349,16 @@ public class PlanEditorView extends JPanel {
         return value;
     }
 
+    /**
+     * Asked by the sidebar before it leaves this screen, and by Cancel. Leaving clears the editor, so it asks
+     * first when there are unsaved changes.
+     */
+    public boolean confirmLeave() {
+        return !hasUnsavedChanges() || confirmDiscard();
+    }
+
     private void cancel() {
-        if (hasUnsavedChanges() && !confirmDiscard()) {
+        if (!confirmLeave()) {
             return;
         }
         clear();
