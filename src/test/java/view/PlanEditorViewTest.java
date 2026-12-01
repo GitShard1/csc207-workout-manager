@@ -39,6 +39,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,6 +49,7 @@ class PlanEditorViewTest {
     private static final int NUMBER_COLUMN = 0;
     private static final int NAME_COLUMN = 1;
     private static final int SETS_COLUMN = 2;
+    private static final int REPS_COLUMN = 3;
     private static final int WEIGHT_COLUMN = 4;
 
     private static final UUID PLAN_ID = UUID.randomUUID();
@@ -300,12 +302,73 @@ class PlanEditorViewTest {
     }
 
     @Test
-    void cancelWhileEditingNeverAsksTest() throws Exception {
+    void cancelEditedPlanAsksFirstTest() throws Exception {
         buildAndLoad();
+        discardConfirmed = false;
         onEdt(() -> {
             field(view, "Plan name").setText("Something else");
             button(view, "Cancel").doClick(0);
         });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertFalse(viewModel.getState().isNewPlan());
+        onEdt(() -> {
+            assertEquals("Something else", field(view, "Plan name").getText());
+            assertEquals(2, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
+    void cancelChangedRepsAsksFirstTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).getModel().setValueAt(12, 0, REPS_COLUMN);
+            button(view, "Cancel").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        onEdt(() -> assertEquals(12, table(view).getModel().getValueAt(0, REPS_COLUMN)));
+    }
+
+    @Test
+    void cancelWithTextThatIsNotANumberAsksFirstTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = false;
+        onEdt(() -> {
+            table(view).editCellAt(0, SETS_COLUMN);
+            ((JTextField) table(view).getEditorComponent()).setText("abc");
+            button(view, "Cancel").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+    }
+
+    @Test
+    void confirmedCancelOfEditedPlanClearsTest() throws Exception {
+        buildAndLoad();
+        discardConfirmed = true;
+        onEdt(() -> {
+            field(view, "Plan name").setText("Something else");
+            button(view, "Cancel").doClick(0);
+        });
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertEquals(PlanEditorState.empty(), viewModel.getState());
+        onEdt(() -> {
+            assertEquals("", field(view, "Plan name").getText());
+            assertEquals(0, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
+    void cancelUnchangedPlanDoesNotAskTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> button(view, "Cancel").doClick(0));
 
         assertEquals(0, discardAsked);
         assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
@@ -314,6 +377,22 @@ class PlanEditorViewTest {
             assertEquals("", field(view, "Plan name").getText());
             assertEquals(0, table(view).getModel().getRowCount());
         });
+    }
+
+    @Test
+    void cancelAfterSavingDoesNotAskTest() throws Exception {
+        buildAndLoad();
+        onEdt(() -> {
+            field(view, "Plan name").setText("Push Day 2");
+            button(view, "Save plan").doClick(0);
+        });
+
+        await(() -> button(view, "Save plan").isEnabled());
+
+        onEdt(() -> button(view, "Cancel").doClick(0));
+
+        assertEquals(0, discardAsked);
+        assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
 
     @Test
@@ -340,6 +419,7 @@ class PlanEditorViewTest {
     @Test
     void cancelClearsAnErrorTest() throws Exception {
         editPlan.response = input -> editPresenter.prepareFailView("Plan name is required.");
+        discardConfirmed = true;
         buildAndLoad();
         onEdt(() -> {
             field(view, "Plan name").setText("");
@@ -352,6 +432,7 @@ class PlanEditorViewTest {
 
         onEdt(() -> button(view, "Cancel").doClick(0));
 
+        assertEquals(1, discardAsked);
         onEdt(() -> assertEquals(" ", label(view, "Plan editor status").getText()));
         assertNull(viewModel.getState().error());
     }

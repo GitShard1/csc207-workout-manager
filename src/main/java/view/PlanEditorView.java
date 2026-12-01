@@ -34,6 +34,7 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -349,12 +350,35 @@ public class PlanEditorView extends JPanel {
     }
 
     private void cancel() {
-        final boolean typedSomething = !nameField.getText().isBlank() || exerciseTableModel.getRowCount() > 0;
-        if (viewModel.getState().isNewPlan() && typedSomething && !confirmDiscard()) {
+        if (hasUnsavedChanges() && !confirmDiscard()) {
             return;
         }
         clear();
         viewManagerModel.setState(PlansViewModel.VIEW_NAME);
+    }
+
+    /** Whether the screen differs from the plan as it was opened or last saved. A new plan starts blank. */
+    private boolean hasUnsavedChanges() {
+        // Text that isn't a number is still typed in a cell
+        if (exerciseTable.isEditing() && !exerciseTable.getCellEditor().stopCellEditing()) {
+            return true;
+        }
+
+        final PlanEditorState state = viewModel.getState();
+        if (!nameField.getText().equals(state.name())
+                || exerciseTableModel.getRowCount() != state.exercises().size()) {
+            return true;
+        }
+        for (int row = 0; row < exerciseTableModel.getRowCount(); row++) {
+            final PlanEditorState.ExerciseRow saved = state.exercises().get(row);
+            if (!saved.exerciseId().equals(exerciseTableModel.getValueAt(row, ID_COLUMN))
+                    || saved.sets() != countAt(row, SETS_COLUMN)
+                    || saved.reps() != countAt(row, REPS_COLUMN)
+                    || !Objects.equals(saved.weight(), exerciseTableModel.getValueAt(row, WEIGHT_COLUMN))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void clear() {
@@ -369,7 +393,14 @@ public class PlanEditorView extends JPanel {
     }
 
     boolean confirmDiscard() {
-        return JOptionPane.showConfirmDialog(this, "Discard this plan? It hasn't been saved.", "Discard plan",
+        final String message;
+        if (viewModel.getState().isNewPlan()) {
+            message = "Discard this plan? It hasn't been saved.";
+        }
+        else {
+            message = "Discard your changes? They haven't been saved.";
+        }
+        return JOptionPane.showConfirmDialog(this, message, "Discard plan",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
