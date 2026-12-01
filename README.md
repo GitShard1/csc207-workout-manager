@@ -434,7 +434,7 @@ Workouts are stored in `workouts` (one in each row):
 
 **Documentation:** [Link](https://workoutxapp.com/docs.html)
 
-**How it is used in the program:** Searches the exercise library by name, body part and equipment, and provides each exercise's muscles, equipment, instructions and picture. Search results are cached while the app runs, so repeating a search doesn't use another of the API key's requests. The app reads the key from `WORKOUTX_API_KEY` and uses a built-in exercise list when it isn't set (see How to Run). The team has called it successfully; saved responses are in `src/test/resources/workoutx/`.
+**How it is used in the program:** Searches the exercise library by name, body part and equipment, and provides each exercise's muscles, equipment, instructions and picture. Search results and exercise animations are cached while the app runs, so repeating a search or picking the same exercise again doesn't use another of the API key's requests. Each new animation costs one request, and it's only kept in memory. The app reads the key from `WORKOUTX_API_KEY` and uses a built-in exercise list when it isn't set (see How to Run). The team has called it successfully; saved responses are in `src/test/resources/workoutx/`.
 
 ---
 
@@ -487,7 +487,7 @@ To search the full WorkoutX library, set your WorkoutX key in the environment be
 WORKOUTX_API_KEY=your-key ./mvnw compile exec:exec
 ```
 
-In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variables. Never put the key in a tracked file. Without a key, the Exercise Library and the plan editor search a small built-in set of exercises (bench press, squat and rollout variations, push-ups and crunches), so every flow still works offline.
+In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variables. Never put the key in a tracked file. Without a key, the Exercise Library and the plan editor search a small built-in set of exercises (bench press, squat and rollout variations, push-ups and crunches), so every flow still works offline. Exercise pictures need the key, so without it the picture box says there is no picture.
 
 ### Build with AI
 

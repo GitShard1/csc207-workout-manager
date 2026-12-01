@@ -1,5 +1,6 @@
 package app;
 
+import data_access.CachingExerciseMedia;
 import data_access.CachingExerciseSearch;
 import data_access.CuratedExerciseLibrary;
 import data_access.InMemoryExerciseSearch;
@@ -13,6 +14,7 @@ import data_access.SupabasePlanDao;
 import data_access.SupabasePlanSharingDao;
 import data_access.SupabaseProfileDao;
 import data_access.SupabaseWorkoutDao;
+import data_access.WorkoutXExerciseMedia;
 import data_access.WorkoutXExerciseSearch;
 import entity.Exercise;
 import entity.User;
@@ -21,6 +23,9 @@ import interface_adapter.ViewManagerModel;
 import interface_adapter.build_ai_plan.BuildAiPlanController;
 import interface_adapter.build_ai_plan.BuildAiPlanPresenter;
 import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
+import interface_adapter.exercise_media.ExerciseMediaController;
+import interface_adapter.exercise_media.ExerciseMediaPresenter;
+import interface_adapter.exercise_media.ExerciseMediaViewModel;
 import interface_adapter.exercise_progress.ExerciseProgressController;
 import interface_adapter.exercise_progress.ExerciseProgressPresenter;
 import interface_adapter.exercise_progress.ExerciseProgressViewModel;
@@ -86,6 +91,9 @@ import use_case.plan_sharing.PlanSharingInteractor;
 import use_case.register.RegisterInteractor;
 import use_case.search_exercises.ExerciseSearchDataAccessInterface;
 import use_case.search_exercises.SearchExercisesInteractor;
+import use_case.show_exercise_media.ExerciseMediaDataAccessInterface;
+import use_case.show_exercise_media.ExerciseMediaUnavailableException;
+import use_case.show_exercise_media.ShowExerciseMediaInteractor;
 import use_case.start_workout.StartWorkoutInteractor;
 import use_case.unfollow_account.UnfollowAccountInteractor;
 import use_case.view_exercise_progress.ViewExerciseProgressInteractor;
@@ -124,19 +132,24 @@ public final class WorkoutManagerApp {
     /**
      * The exercise library the app searches, the curated exercises Build with AI picks from, and the lookup that
      * turns a plan's exercise ID back into an exercise. The lookup checks the curated exercises first, so an AI
-     * draft can be saved whichever library is in use.
+     * draft can be saved whichever library is in use. {@code media} gives each exercise's animation.
      */
     record ExerciseLibrary(ExerciseSearchDataAccessInterface search, ExerciseLookupDataAccessInterface lookup,
-                           CuratedExerciseLibrary curated) {
+                           CuratedExerciseLibrary curated, ExerciseMediaDataAccessInterface media) {
         /** WorkoutX behind a cache when the key is set, otherwise the built-in exercises so the app still works. */
         static ExerciseLibrary fromEnvironment(String apiKey) {
             final CuratedExerciseLibrary curated = CuratedExerciseLibrary.bundled();
             if (apiKey == null || apiKey.isBlank()) {
                 final InMemoryExerciseSearch builtIn = new InMemoryExerciseSearch();
-                return new ExerciseLibrary(builtIn, curatedFirst(curated, builtIn), curated);
+                final ExerciseMediaDataAccessInterface noMedia = exerciseId -> {
+                    throw new ExerciseMediaUnavailableException("Pictures need a WorkoutX key", null);
+                };
+                return new ExerciseLibrary(builtIn, curatedFirst(curated, builtIn), curated, noMedia);
             }
-            final WorkoutXExerciseSearch workoutX = new WorkoutXExerciseSearch(apiKey.strip());
-            return new ExerciseLibrary(new CachingExerciseSearch(workoutX), curatedFirst(curated, workoutX), curated);
+            final String key = apiKey.strip();
+            final WorkoutXExerciseSearch workoutX = new WorkoutXExerciseSearch(key);
+            return new ExerciseLibrary(new CachingExerciseSearch(workoutX), curatedFirst(curated, workoutX), curated,
+                    new CachingExerciseMedia(new WorkoutXExerciseMedia(key)));
         }
 
         private static ExerciseLookupDataAccessInterface curatedFirst(CuratedExerciseLibrary curated,
@@ -214,11 +227,14 @@ public final class WorkoutManagerApp {
         views.addSignedInView(HomeViewModel.VIEW_NAME, HomeViewModel.TITLE,
                 new HomeView(homeViewModel, logOut, loadHome, viewManagerModel, responses));
         addPlanViews(client, session, responses, viewManagerModel, views, workouts, library);
+        final ExerciseMediaViewModel mediaModel = new ExerciseMediaViewModel();
+        final ExerciseMediaController media = new ExerciseMediaController(
+                new ShowExerciseMediaInteractor(library.media(), new ExerciseMediaPresenter(mediaModel)));
         final SearchExercisesViewModel libraryModel = new SearchExercisesViewModel();
         final SearchExercisesController searchLibrary = new SearchExercisesController(new SearchExercisesInteractor(
                 library.search(), new SearchExercisesPresenter(libraryModel, responses::publish)));
         views.addSignedInView(SearchExercisesViewModel.VIEW_NAME, SearchExercisesViewModel.TITLE,
-                new ExerciseLibraryView(libraryModel, searchLibrary, viewManagerModel, responses));
+                new ExerciseLibraryView(libraryModel, searchLibrary, mediaModel, media, viewManagerModel, responses));
         addExerciseProgressView(session, workouts, responses, viewManagerModel, views);
 
         // Workout History (#9): same workout store as the Dashboard, so one DAO for both
