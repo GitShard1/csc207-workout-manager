@@ -495,10 +495,30 @@ public class LogWorkoutView extends JPanel {
     }
 
     private void leave() {
+        endWorkout();
+        viewManagerModel.setState(HomeViewModel.VIEW_NAME);
+    }
+
+    private void endWorkout() {
         timer.stop();
         stopRest();
         viewModel.setState(LogWorkoutState.empty());
-        viewManagerModel.setState(HomeViewModel.VIEW_NAME);
+    }
+
+    /**
+     * Asked by the sidebar before it leaves this screen. A workout in progress is lost when the screen is left,
+     * so it asks the same as Discard, and ends the workout if the user agrees.
+     */
+    public boolean confirmLeave() {
+        if (models.isEmpty()) {
+            return true;
+        }
+        // While saving, stay: the save moves on to the summary by itself
+        if (busy || !confirmDiscard()) {
+            return false;
+        }
+        endWorkout();
+        return true;
     }
 
     boolean confirmFinish() {
