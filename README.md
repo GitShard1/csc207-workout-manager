@@ -248,6 +248,23 @@ A new personal record is a heavier weight than the user has lifted for that exer
 - At step 3, an exercise with no completed sets has no best lift. Bodyweight sets logged at 0 kg count as 0 kg.
 - At step 1, if workouts can't be reached, the system says so and the user can open the page again to retry.
 
+### View Exercise Progress
+
+**User story:** 6.
+
+**Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Progress History.
+
+**Success outcome:** The user can see the heaviest completed set, in kilograms, for each day they logged their selected exercise.
+
+1. The system loads the user's saved workouts and lists the exercises they have logged.
+2. The system shows the first exercise's progress. The user can select another exercise.
+3. The chart shows one point per logged date for the selected exercise, at the weight of that day's heaviest completed set.
+
+**Extensions**
+
+- At step 1, if the user has no completed sets, the system explains how to start seeing progress.
+- At step 1, if history cannot be loaded, the system explains the failure and lets the user retry.
+
 ### Follow an Account
 
 The actor is a signed-in user. The use case starts when the user opens Following from the sidebar.
@@ -475,3 +492,14 @@ In an IDE, add `WORKOUTX_API_KEY` to the run configuration's environment variabl
 - Interactors that need the signed-in user depend on `use_case.account.CurrentUserDataAccessInterface`, which `InMemorySessionStore` implements.
 - Supabase DAOs send the session token as the bearer token so row-level security applies. Following uses `InMemorySessionStore.accessTokenFor(viewerId)` to bind each request to the account the interactor checked.
 - A new screen gets a view model extending `interface_adapter.ViewModel` and is registered with `ViewManager.addView`. Presenters open it by setting `ViewManagerModel`'s state to its view name.
+
+### Exercise progress integration
+
+The signed-in **Progress History** sidebar entry opens the exercise picker and progress chart.
+[`WorkoutManagerApp`](src/main/java/app/WorkoutManagerApp.java) gives the interactor the current session and
+the shared `SupabaseWorkoutDao` through the use case's read-only history interface. The view uses `PageCalls` and
+`PageResponses` to publish results on the Swing event thread only for the current page visit and sign-in.
+
+For the persistence demo, log the same exercise on two dates, including two sessions on one date. Confirm that the
+chart shows the heaviest set per date after signing out and signing back in. Sign in as another user and verify that
+the first user's points are absent.

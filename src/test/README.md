@@ -76,3 +76,16 @@ Record the tested commit, migration IDs, JDK and database versions, checks run, 
 - `StartWorkoutInteractorTest` and `FinishWorkoutInteractorTest` use in-memory plan and workout DAOs and a recording presenter. They check ownership, starter plans, last time's sets and date, skipped exercises, invalid sets, personal records, and failures to load or save.
 - The controller and presenter tests check the use-case input and the resulting view states, including the discard prompt and what stays on screen after an error.
 - `LogWorkoutViewTest` and `WorkoutSummaryViewTest` use real Swing controls with the real presenters and scripted use cases. They check ticking and locking sets, the rest timer, adding and removing sets, switching exercises, finishing, discarding, and the summary.
+
+## View Exercise Progress
+
+- `ViewExerciseProgressInteractorTest` uses the shared workout fixtures and an in-memory reader. It checks the signed-in owner, storage failure, empty history, exercise identity, daily maxima, ordering, and zero-weight sets.
+- `ExerciseProgressAdaptersTest` checks that the controller triggers a history load and the presenter publishes the chart data, labels, and errors.
+- `ExerciseProgressViewTest` opens the real Swing card from the sidebar and runs the real use case. It checks selection across refresh, retry, and sign-out. Latch-controlled tests check that late results are discarded after leaving the page or switching accounts.
+- `ExerciseProgressChartTest` paints off-screen and checks marker placement for a single date, a flat series, and uneven calendar spacing.
+
+Run the graph suite with JDK 25 using the following command (use `./mvnw.cmd` on Windows).
+
+```sh
+./mvnw -Dtest=ViewExerciseProgressInteractorTest,ExerciseProgressAdaptersTest,ExerciseProgressViewTest,ExerciseProgressChartTest test
+```
