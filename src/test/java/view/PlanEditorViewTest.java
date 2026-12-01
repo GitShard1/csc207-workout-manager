@@ -2,6 +2,8 @@ package view;
 
 import interface_adapter.PageResponses;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.build_ai_plan.BuildAiPlanPresenter;
+import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.CreatePlanPresenter;
@@ -13,6 +15,7 @@ import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plans.PlansViewModel;
 import org.junit.jupiter.api.Test;
+import use_case.build_ai_plan.BuildAiPlanOutputData;
 import use_case.create_plan.CreatePlanInputData;
 import use_case.create_plan.CreatePlanOutputData;
 import use_case.edit_plan.EditPlanInputBoundary;
@@ -436,6 +439,43 @@ class PlanEditorViewTest {
     }
 
     @Test
+    void leavingAnAiDraftAsksAndKeepsItWhenRefusedTest() throws Exception {
+        buildAndLoadAiDraft();
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        discardConfirmed = false;
+        onEdt(() -> assertFalse(view.confirmLeave()));
+
+        assertEquals(1, discardAsked);
+        assertEquals(PlanEditorViewModel.VIEW_NAME, viewManagerModel.getState());
+        assertTrue(viewModel.getState().isNewPlan());
+        assertEquals("AI Push Day", viewModel.getState().name());
+        onEdt(() -> {
+            assertEquals("AI Push Day", field(view, "Plan name").getText());
+            assertEquals(2, table(view).getModel().getRowCount());
+        });
+    }
+
+    @Test
+    void leavingAnAiDraftConfirmedTest() throws Exception {
+        buildAndLoadAiDraft();
+        discardConfirmed = true;
+        onEdt(() -> assertTrue(view.confirmLeave()));
+
+        assertEquals(1, discardAsked);
+    }
+
+    @Test
+    void leavingANewPlanWithOnlyBlanksDoesNotAskTest() throws Exception {
+        build();
+        onEdt(() -> {
+            field(view, "Plan name").setText("   ");
+            assertTrue(view.confirmLeave());
+        });
+
+        assertEquals(0, discardAsked);
+    }
+
+    @Test
     void sidebarAsksBeforeLeavingAnEditedPlanTest() throws Exception {
         final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
         final AtomicReference<ViewManager> views = new AtomicReference<>();
@@ -543,6 +583,15 @@ class PlanEditorViewTest {
     private void buildAndLoad() throws Exception {
         build();
         onEdt(() -> openController.execute(PLAN_ID));
+    }
+
+    private void buildAndLoadAiDraft() throws Exception {
+        build();
+        final BuildAiPlanPresenter presenter =
+                new BuildAiPlanPresenter(new BuildAiPlanViewModel(), viewModel, viewManagerModel);
+        onEdt(() -> presenter.prepareSuccessView(new BuildAiPlanOutputData("AI Push Day", List.of(
+                new BuildAiPlanOutputData.ExerciseEntry("0025", "Barbell Bench Press", 3, 8, 60.0),
+                new BuildAiPlanOutputData.ExerciseEntry("0043", "Barbell Squat", 5, 5, null)))));
     }
 
     /** Answers saves the way the real use case would, without a data store. */

@@ -365,7 +365,10 @@ public class PlanEditorView extends JPanel {
         viewManagerModel.setState(PlansViewModel.VIEW_NAME);
     }
 
-    /** Whether the screen differs from the plan as it was opened or last saved. A new plan starts blank. */
+    /**
+     * Whether leaving would lose anything. A new plan isn't saved yet, so anything on it counts, even a draft
+     * from Build with AI. An existing plan is compared with how it was opened or last saved.
+     */
     private boolean hasUnsavedChanges() {
         // Text that isn't a number is still typed in a cell
         if (exerciseTable.isEditing() && !exerciseTable.getCellEditor().stopCellEditing()) {
@@ -373,6 +376,9 @@ public class PlanEditorView extends JPanel {
         }
 
         final PlanEditorState state = viewModel.getState();
+        if (state.isNewPlan()) {
+            return !nameField.getText().isBlank() || exerciseTableModel.getRowCount() > 0;
+        }
         if (!nameField.getText().equals(state.name())
                 || exerciseTableModel.getRowCount() != state.exercises().size()) {
             return true;
