@@ -7,6 +7,10 @@ import java.util.UUID;
 public sealed interface PlanSharingState {
     record Empty() implements PlanSharingState { }
 
+    record StatusFailed() implements PlanSharingState { }
+
+    record Status(Instant expiresAt) implements PlanSharingState { }
+
     record Generated(String code, Instant expiresAt) implements PlanSharingState { }
 
     record Revoked() implements PlanSharingState { }

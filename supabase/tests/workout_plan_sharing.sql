@@ -51,6 +51,11 @@ begin
         'Code should be valid for seven days');
     perform pg_temp.check_workout_share(public.generate_workout_plan_share(starter) ->> 'status' = 'unavailable',
         'An owned starter plan cannot be shared');
+    perform pg_temp.check_workout_share(public.get_workout_plan_share_status(shared_plan)
+        = jsonb_build_object('status', 'active', 'expires_at', generated -> 'expires_at'),
+        'Owner status exposes only activity and expiry');
+    perform pg_temp.check_workout_share(public.get_workout_plan_share_status('f377dba4-e623-4024-9971-bb3ad59a9222')
+        = '{"status":"inactive","expires_at":null}'::jsonb, 'A plan without a share is inactive');
     replaced := public.generate_workout_plan_share(shared_plan);
     perform pg_temp.check_workout_share(replaced ->> 'code' <> generated ->> 'code', 'Regeneration rotates the code');
     perform pg_temp.check_workout_share(public.preview_shared_workout_plan(generated ->> 'code') ->> 'status'
@@ -76,6 +81,8 @@ begin
     perform pg_temp.check_workout_share(public.generate_workout_plan_share(shared_plan) ->> 'status' = 'unavailable'
         and public.revoke_workout_plan_share(shared_plan) ->> 'status' = 'unavailable',
         'Non-owner cannot generate or revoke a code');
+    perform pg_temp.check_workout_share(public.get_workout_plan_share_status(shared_plan)
+        = '{"status":"unavailable"}'::jsonb, 'Non-owner cannot read status');
     perform pg_temp.check_workout_share(not exists (
         select 1 from public.workout_plans where id in (shared_plan, unused_plan)),
         'Knowing the IDs does not grant direct access to either owner plan');
@@ -183,12 +190,18 @@ set local request.jwt.claim.sub = 'bc584e28-fb0a-4ce9-8fa4-851ea0df9111';
 do $$
 declare
     shared_plan constant uuid := 'f377dba4-e623-4024-9971-bb3ad59a9111';
-    generated jsonb := public.generate_workout_plan_share(shared_plan);
-    code text := generated ->> 'code';
+    generated jsonb;
+    code text;
 begin
+    perform pg_temp.check_workout_share(public.get_workout_plan_share_status(shared_plan)
+        = '{"status":"inactive","expires_at":null}'::jsonb, 'Expired code is inactive');
+    generated := public.generate_workout_plan_share(shared_plan);
+    code := generated ->> 'code';
     perform pg_temp.check_workout_share(public.revoke_workout_plan_share(shared_plan) ->> 'status' = 'revoked'
         and public.preview_shared_workout_plan(code) ->> 'status' = 'unavailable',
         'A revoked code is unavailable');
+    perform pg_temp.check_workout_share(public.get_workout_plan_share_status(shared_plan)
+        = '{"status":"inactive","expires_at":null}'::jsonb, 'Revoked code is inactive');
     generated := public.generate_workout_plan_share(shared_plan);
     code := generated ->> 'code';
     delete from public.workout_plans where id = shared_plan;
@@ -221,6 +234,8 @@ do $$
 begin
     perform pg_temp.check_workout_share(public.preview_shared_workout_plan(current_setting('tests.workout_share_code')) ->> 'status' = 'unavailable',
         'The private functions still require a JWT subject');
+    perform pg_temp.check_workout_share(public.get_workout_plan_share_status('f377dba4-e623-4024-9971-bb3ad59a9222')
+        = '{"status":"unavailable"}'::jsonb, 'Status requires a JWT subject');
 end;
 $$;
 
@@ -229,6 +244,7 @@ set local role anon;
 do $$
 begin
     perform pg_temp.check_workout_share(not has_function_privilege('public.generate_workout_plan_share(uuid)', 'execute')
+        and not has_function_privilege('public.get_workout_plan_share_status(uuid)', 'execute')
         and not has_function_privilege('public.revoke_workout_plan_share(uuid)', 'execute')
         and not has_function_privilege('public.preview_shared_workout_plan(text)', 'execute')
         and not has_function_privilege('public.copy_shared_workout_plan(text,text,uuid)', 'execute'),

@@ -5,6 +5,7 @@ import use_case.account.CurrentUserDataAccessInterface;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import static use_case.plan_sharing.PlanSharingException.Reason.INVALID_CODE;
@@ -24,6 +25,11 @@ public final class PlanSharingInteractor implements PlanSharingInputBoundary {
         this.plans = plans;
         this.currentUser = currentUser;
         this.presenter = presenter;
+    }
+
+    @Override
+    public void status(GetShareStatusInputData input) {
+        run(viewer -> presenter.showStatus(plans.status(viewer, requireId(input.planId()))), presenter::statusFailed);
     }
 
     @Override
@@ -57,12 +63,16 @@ public final class PlanSharingInteractor implements PlanSharingInputBoundary {
     }
 
     private void run(SharingOperation operation) {
+        run(operation, presenter::showFailure);
+    }
+
+    private void run(SharingOperation operation, Consumer<PlanSharingException.Reason> onFailure) {
         try {
             final UUID viewer = currentUser.currentUser().map(User::getUserID)
                     .orElseThrow(() -> new PlanSharingException(SIGN_IN_REQUIRED));
             operation.execute(viewer);
         } catch (PlanSharingException failure) {
-            presenter.showFailure(failure.reason());
+            onFailure.accept(failure.reason());
         }
     }
 

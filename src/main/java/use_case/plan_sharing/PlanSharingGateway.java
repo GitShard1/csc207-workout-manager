@@ -6,6 +6,11 @@ import java.util.UUID;
 
 /** Account-bound plan sharing operations performed by the plan store. */
 public interface PlanSharingGateway {
+    /** An inactive share has no expiry. The raw code is only returned by generate. */
+    record ShareStatus(Instant expiresAt) { }
+
+    ShareStatus status(UUID viewer, UUID planId) throws PlanSharingException;
+
     record GeneratedCode(String code, Instant expiresAt) { }
 
     record Preview(String name, List<ExerciseTarget> exercises, String revision) {

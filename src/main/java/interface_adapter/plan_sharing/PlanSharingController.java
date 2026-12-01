@@ -2,6 +2,7 @@ package interface_adapter.plan_sharing;
 
 import use_case.plan_sharing.CopySharedPlanInputData;
 import use_case.plan_sharing.GenerateShareCodeInputData;
+import use_case.plan_sharing.GetShareStatusInputData;
 import use_case.plan_sharing.PlanSharingInputBoundary;
 import use_case.plan_sharing.PreviewSharedPlanInputData;
 import use_case.plan_sharing.RevokeShareCodeInputData;
@@ -13,6 +14,10 @@ public final class PlanSharingController {
 
     public PlanSharingController(PlanSharingInputBoundary sharing) {
         this.sharing = sharing;
+    }
+
+    public void status(UUID planId) {
+        sharing.status(new GetShareStatusInputData(planId));
     }
 
     public void generate(UUID planId) {

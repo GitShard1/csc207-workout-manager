@@ -34,13 +34,28 @@ public final class SupabasePlanSharingDao implements PlanSharingGateway {
     }
 
     @Override
+    public ShareStatus status(UUID viewer, UUID planId) throws PlanSharingException {
+        final JsonObject row = object(post(viewer, "get_workout_plan_share_status", withPlanId(planId)));
+        return switch (requiredString(row, "status")) {
+            case "inactive" -> new ShareStatus(null);
+            case "active" -> new ShareStatus(requiredExpiry(row));
+            case "unavailable" -> throw new PlanSharingException(UNAVAILABLE);
+            default -> throw new PlanSharingException(REQUEST_FAILED);
+        };
+    }
+
+    @Override
     public GeneratedCode generate(UUID viewer, UUID planId) throws PlanSharingException {
         final JsonObject row = outcome(viewer, "generate_workout_plan_share", withPlanId(planId), "generated");
+        return new GeneratedCode(requiredString(row, "code"), requiredExpiry(row));
+    }
+
+    private static Instant requiredExpiry(JsonObject row) throws PlanSharingException {
         final Instant expiresAt = nullableInstant(row, "expires_at");
         if (expiresAt == null) {
             throw new PlanSharingException(REQUEST_FAILED);
         }
-        return new GeneratedCode(requiredString(row, "code"), expiresAt);
+        return expiresAt;
     }
 
     @Override

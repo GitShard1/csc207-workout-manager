@@ -15,6 +15,16 @@ public final class PlanSharingPresenter implements PlanSharingOutputBoundary {
     }
 
     @Override
+    public void statusFailed(PlanSharingException.Reason reason) {
+        show(new PlanSharingState.StatusFailed());
+    }
+
+    @Override
+    public void showStatus(PlanSharingGateway.ShareStatus status) {
+        show(new PlanSharingState.Status(status.expiresAt()));
+    }
+
+    @Override
     public void showGenerated(PlanSharingGateway.GeneratedCode code) {
         show(new PlanSharingState.Generated(code.code(), code.expiresAt()));
     }

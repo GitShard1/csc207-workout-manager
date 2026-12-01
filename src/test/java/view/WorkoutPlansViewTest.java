@@ -17,6 +17,7 @@ import interface_adapter.plan_editor.OpenPlanPresenter;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plan_sharing.PlanSharingController;
 import interface_adapter.plan_sharing.PlanSharingPresenter;
+import interface_adapter.plan_sharing.PlanSharingState;
 import interface_adapter.plan_sharing.PlanSharingViewModel;
 import interface_adapter.plans.ListPlansController;
 import interface_adapter.plans.ListPlansPresenter;
@@ -54,6 +55,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
 import static view.SwingTestSupport.button;
@@ -65,6 +67,7 @@ import static view.SwingTestSupport.onEdt;
 class WorkoutPlansViewTest {
     private static final User OWNER = new User(UUID.randomUUID(), "sam_1", "Sam");
     private static final User RECIPIENT = new User(UUID.randomUUID(), "casey_1", "Casey");
+    private static final UUID OTHER = UUID.randomUUID();
     private static final UUID SOURCE = UUID.randomUUID();
     private static final String CODE = "238b5b84-fded-4fda-9c3b-20a8a4454fef";
     private static final String REVISION = "a".repeat(64);
@@ -81,6 +84,8 @@ class WorkoutPlansViewTest {
     private boolean pauseOpen;
     private ViewManager views;
     private PlansView page;
+    private PlanSharingViewModel sharingModel;
+    private JPanel dialogContent;
     private PlanEditorView editor;
 
     @BeforeEach
@@ -89,7 +94,7 @@ class WorkoutPlansViewTest {
         onEdt(() -> {
             final PageResponses responses = new PageResponses(sessions::generation, sessions::runForGeneration);
             final PlansViewModel plansModel = new PlansViewModel();
-            final PlanSharingViewModel sharingModel = new PlanSharingViewModel();
+            sharingModel = new PlanSharingViewModel();
             final ListPlansController list = new ListPlansController(new ListPlansInteractor(gateway::plans,
                     sessions, new ListPlansPresenter(plansModel, responses::publish)));
             final var openPresenter = new PlansOpenPlanPresenter(new OpenPlanPresenter(editorModel, navigation),
@@ -106,7 +111,18 @@ class WorkoutPlansViewTest {
                     gateway, sessions, new PlanSharingPresenter(sharingModel, responses)));
             page = new PlansView(plansModel, list, open, new DeletePlanController(input -> { }),
                     new StartWorkoutController(started::add),
-                    editorModel, navigation, controller, sharingModel, responses);
+                    editorModel, navigation, controller, sharingModel, responses) {
+                @Override
+                void showRedemption(JPanel content) {
+                    dialogContent = content;
+                }
+
+                @Override
+                void closeRedemption() {
+                    super.closeRedemption();
+                    dialogContent = null;
+                }
+            };
             editor = new PlanEditorView(editorModel, new CreatePlanController(input -> { }),
                     new EditPlanController(input -> { }), navigation, responses,
                     new SearchExercisesViewModel(), new SearchExercisesController(input -> { }));
@@ -137,13 +153,12 @@ class WorkoutPlansViewTest {
         onEdt(() -> {
             assertEquals("", field(page, "Your share code").getText());
             assertEquals(0, list().getModel().getSize());
-            assertTrue(action("Enter code").isEnabled());
-            action("Enter code").doClick(0);
+            assertTrue(action("Add from code...").isEnabled());
         });
         preview();
         onEdt(() -> {
-            assertEquals("Push Day", label(page, "Shared plan name").getText());
-            final JTable exercises = find(page, JTable.class, table -> "Shared plan exercises".equals(table.getName()));
+            assertEquals("Push Day", label(dialogContent, "Shared plan name").getText());
+            final JTable exercises = find(dialogContent, JTable.class, table -> true);
             assertEquals(2, exercises.getRowCount());
             assertEquals("Push-up", exercises.getValueAt(0, 0));
             assertEquals(17.5, exercises.getValueAt(1, 3));
@@ -152,6 +167,7 @@ class WorkoutPlansViewTest {
         });
         await(() -> list().getModel().getSize() == 1 && action("Edit plan").isEnabled());
         onEdt(() -> {
+            assertNull(dialogContent);
             assertEquals("Saved Push Day (copy).", status());
             assertTrue(list().getSelectedValue().toString().contains("Push Day (copy)"));
             action("Edit plan").doClick(0);
@@ -163,6 +179,62 @@ class WorkoutPlansViewTest {
             button(editor, "Back to Workout Plans").doClick(0);
             assertTrue(page.isVisible());
         });
+    }
+
+    @Test
+    void selectionChangesDuringLookupIgnoreThePreviousPlansResult() throws Exception {
+        checkLateStatus(false);
+    }
+
+    @Test
+    void signingOutDuringLookupDiscardsThePreviousAccountsStatus() throws Exception {
+        checkLateStatus(true);
+    }
+
+    private void checkLateStatus(boolean changeAccount) throws Exception {
+        final CountDownLatch stalePublication = new CountDownLatch(1);
+        sharingModel.addPropertyChangeListener(event -> {
+            if (event.getNewValue() instanceof PlanSharingState.Status result
+                    && result.expiresAt() != null) {
+                stalePublication.countDown();
+            }
+        });
+        gateway.pauseLookup = true;
+        gateway.sourceExpiry = Instant.now().plusSeconds(3600);
+        openPlans();
+        onEdt(() -> list().setSelectedIndex(0));
+        try {
+            assertTrue(gateway.lookupStarted.await(5, TimeUnit.SECONDS));
+            if (changeAccount) {
+                switchToRecipient();
+            } else {
+                onEdt(() -> list().setSelectedIndex(1));
+                await(() -> label(page, "Share code expiration").getText().equals("No active code"));
+            }
+        } finally {
+            gateway.releaseLookup.countDown();
+        }
+        assertTrue(gateway.lookupReturned.await(5, TimeUnit.SECONDS));
+        assertFalse(stalePublication.await(250, TimeUnit.MILLISECONDS));
+        onEdt(() -> assertFalse(action("Revoke code").isEnabled()));
+    }
+
+    @Test
+    void retriesStatusAndCanRevokeAnExternalCodeUntilItExpires() throws Exception {
+        gateway.failLookup = true;
+        openPlans();
+        onEdt(() -> list().setSelectedIndex(0));
+        await(() -> action("Retry status").isVisible());
+        onEdt(() -> {
+            assertFalse(action("Revoke code").isEnabled());
+            gateway.failLookup = false;
+            gateway.sourceExpiry = Instant.now().plusMillis(900);
+            action("Retry status").doClick(0);
+        });
+        await(() -> action("Revoke code").isEnabled());
+        onEdt(() -> assertFalse(action("Copy code").isEnabled()));
+        await(() -> label(page, "Share code expiration").getText().equals("No active code"));
+        onEdt(() -> assertFalse(action("Revoke code").isEnabled()));
     }
 
     @Test
@@ -195,9 +267,9 @@ class WorkoutPlansViewTest {
         switchToRecipient();
         preview();
         onEdt(() -> {
-            field(page, "Share code").setText("different");
+            field(dialogContent, "Share code").setText("different");
             assertFalse(action("Save copy").isEnabled());
-            assertTrue(label(page, "Shared plan name").getText().isBlank());
+            assertTrue(label(dialogContent, "Shared plan name").getText().isBlank());
         });
     }
 
@@ -208,10 +280,10 @@ class WorkoutPlansViewTest {
         gateway.loseResponse = true;
         onEdt(() -> action("Save copy").doClick(0));
         await(() -> status().contains("Please try again.") && action("Preview plan").isEnabled());
-        onEdt(() -> action("Preview plan").doClick(0));
-        await(() -> action("Save copy").isEnabled());
+        onEdt(() -> action("Cancel").doClick(0));
+        preview();
         onEdt(() -> action("Save copy").doClick(0));
-        await(() -> action("Refresh plans").isEnabled() && list().getModel().getSize() == 1);
+        await(() -> action("New plan").isEnabled() && list().getModel().getSize() == 1);
         onEdt(() -> {
             assertEquals(2, gateway.requests.size());
             assertEquals(gateway.requests.getFirst(), gateway.requests.getLast());
@@ -230,7 +302,7 @@ class WorkoutPlansViewTest {
         switchToRecipient();
         preview();
         onEdt(() -> action("Save copy").doClick(0));
-        await(() -> status().startsWith("Saved ") && action("Refresh plans").isEnabled());
+        await(() -> status().startsWith("Saved ") && action("New plan").isEnabled());
         onEdt(() -> {
             assertEquals(2, gateway.requests.size());
             assertNotEquals(gateway.requests.getFirst(), gateway.requests.getLast());
@@ -244,15 +316,20 @@ class WorkoutPlansViewTest {
         preview();
         gateway.failListAfterCopy = true;
         onEdt(() -> action("Save copy").doClick(0));
-        await(() -> action("Refresh plans").isEnabled() && status().startsWith("Saved "));
+        await(() -> action("New plan").isEnabled() && status().startsWith("Saved "));
         onEdt(() -> {
             assertEquals(0, list().getModel().getSize());
-            assertFalse(action("Save copy").isEnabled());
+            assertNull(dialogContent);
+            assertTrue(action("Retry").isVisible());
             assertTrue(label(page, "Plans error").getText().contains("Couldn't reach your plans"));
         });
         gateway.failListAfterCopy = false;
-        onEdt(() -> action("Refresh plans").doClick(0));
+        onEdt(() -> action("Retry").doClick(0));
         await(() -> list().getModel().getSize() == 1);
+        onEdt(() -> {
+            assertTrue(list().getSelectedValue().toString().contains("Push Day (copy)"));
+            assertFalse(action("Retry").isVisible());
+        });
         assertEquals(1, gateway.requests.size());
     }
 
@@ -276,7 +353,7 @@ class WorkoutPlansViewTest {
         } finally {
             releaseOpen.countDown();
         }
-        await(() -> action("Refresh plans").isEnabled());
+        await(() -> action("New plan").isEnabled());
         onEdt(() -> {
             assertEquals(PlansViewModel.VIEW_NAME, navigation.getState());
             assertEquals(0, list().getModel().getSize());
@@ -302,13 +379,13 @@ class WorkoutPlansViewTest {
             navigation.setState("home");
             sidebar(PlansViewModel.TITLE).doClick(0);
         });
-        await(() -> action("Refresh plans").isEnabled());
+        await(() -> action("New plan").isEnabled());
     }
 
     private void preview() throws Exception {
         onEdt(() -> {
-            action("Enter code").doClick(0);
-            field(page, "Share code").setText(CODE);
+            action("Add from code...").doClick(0);
+            field(dialogContent, "Share code").setText(CODE);
             action("Preview plan").doClick(0);
         });
         await(() -> action("Save copy").isEnabled());
@@ -328,7 +405,10 @@ class WorkoutPlansViewTest {
     }
 
     private JButton action(String name) {
-        return button(page, name);
+        return switch (name) {
+            case "Preview plan", "Save copy", "Cancel" -> button(dialogContent, name);
+            default -> button(page, name);
+        };
     }
 
     private JToggleButton sidebar(String title) {
@@ -336,7 +416,11 @@ class WorkoutPlansViewTest {
     }
 
     private String status() {
-        return label(page, "Workout plans status").getText();
+        if (dialogContent != null) {
+            return label(dialogContent, "Redemption status").getText();
+        }
+        final String saved = label(page, "Saved plan confirmation").getText();
+        return saved.isEmpty() ? label(page, "Workout plans status").getText() : saved;
     }
 
     private static WorkoutPlan plan(UUID id, UUID owner, String name) {
@@ -347,19 +431,43 @@ class WorkoutPlansViewTest {
     private static final class FakeSharing implements PlanSharingGateway {
         private final List<UUID> requests = new ArrayList<>();
         private final Map<UUID, WorkoutPlan> copies = new HashMap<>();
+        private final CountDownLatch lookupStarted = new CountDownLatch(1);
+        private final CountDownLatch releaseLookup = new CountDownLatch(1);
+        private final CountDownLatch lookupReturned = new CountDownLatch(1);
+        private volatile boolean pauseLookup;
+        private volatile boolean failLookup;
+        private volatile Instant sourceExpiry;
         private volatile boolean loseResponse;
         private volatile boolean failListAfterCopy;
 
         List<WorkoutPlan> plans(UUID viewer) throws PlanStorageUnavailableException {
             assertFalse(SwingUtilities.isEventDispatchThread());
             if (OWNER.getUserID().equals(viewer)) {
-                return List.of(plan(SOURCE, viewer, "Push Day"));
+                return List.of(plan(SOURCE, viewer, "Push Day"), plan(OTHER, viewer, "Recovery"));
             }
             assertEquals(RECIPIENT.getUserID(), viewer);
             if (!copies.isEmpty() && failListAfterCopy) {
                 throw new PlanStorageUnavailableException("offline", null);
             }
             return List.copyOf(copies.values());
+        }
+
+        @Override
+        public ShareStatus status(UUID viewer, UUID planId) throws PlanSharingException {
+            assertFalse(SwingUtilities.isEventDispatchThread());
+            if (SOURCE.equals(planId)) {
+                assertEquals(OWNER.getUserID(), viewer);
+                if (pauseLookup) {
+                    lookupStarted.countDown();
+                    waitForRelease(releaseLookup);
+                    lookupReturned.countDown();
+                }
+                if (failLookup) {
+                    throw new PlanSharingException(PlanSharingException.Reason.REQUEST_FAILED);
+                }
+                return new ShareStatus(sourceExpiry);
+            }
+            return new ShareStatus(null);
         }
 
         @Override
