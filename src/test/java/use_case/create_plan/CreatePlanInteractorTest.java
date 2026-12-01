@@ -110,6 +110,25 @@ class CreatePlanInteractorTest {
     }
 
     @Test
+    void nameOfFiftyEmojiIsAllowedTest() {
+        // Each emoji is one character to the user but two Java chars, so the limit counts code points
+        String name = "💪".repeat(50);
+
+        create(name, List.of(entry("0025", 3, 8, 60.0)));
+
+        assertEquals(name, planDataAccessObject.saved.getName());
+        assertNull(presenter.error);
+    }
+
+    @Test
+    void failureNameOfFiftyOneEmojiTest() {
+        create("💪".repeat(51), List.of(entry("0025", 3, 8, 60.0)));
+
+        assertEquals("Plan name must be at most 50 characters.", presenter.error);
+        assertNull(planDataAccessObject.saved);
+    }
+
+    @Test
     void failureNoExercisesTest() {
         create("Push Day", List.of());
 

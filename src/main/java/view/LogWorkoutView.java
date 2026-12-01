@@ -8,6 +8,7 @@ import interface_adapter.log_workout.LogWorkoutViewModel;
 import interface_adapter.log_workout.WorkoutFormat;
 
 import javax.swing.BoxLayout;
+import javax.swing.DefaultCellEditor;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -18,12 +19,17 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import javax.swing.event.TableModelEvent;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -33,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
 
 /** The View for a workout in progress: the user records sets, and finishes or discards the workout. */
 public class LogWorkoutView extends JPanel {
@@ -142,6 +149,8 @@ public class LogWorkoutView extends JPanel {
         detailsLabel.setName("Exercise details");
         setsTable.setName("Sets");
         setsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        setsTable.setDefaultEditor(Integer.class, new NumberCellEditor(Integer::valueOf));
+        setsTable.setDefaultEditor(Double.class, new NumberCellEditor(Double::valueOf));
 
         final JPanel setButtons = new JPanel(new FlowLayout(FlowLayout.LEFT));
         setButtons.add(addSetButton);
@@ -238,6 +247,51 @@ public class LogWorkoutView extends JPanel {
         };
     }
 
+    /**
+     * Edits a weight or reps cell. Text that isn't a number is refused, as the table's own editor does, and the
+     * status line says why instead of leaving only a red border. A blank cell is allowed (the set isn't done yet).
+     */
+    private final class NumberCellEditor extends DefaultCellEditor {
+        private final Function<String, Object> parse;
+        private Object value;
+
+        NumberCellEditor(Function<String, Object> parse) {
+            super(new JTextField());
+            this.parse = parse;
+            ((JTextField) getComponent()).setHorizontalAlignment(SwingConstants.RIGHT);
+        }
+
+        @Override
+        public Component getTableCellEditorComponent(JTable table, Object cellValue, boolean isSelected,
+                                                     int row, int column) {
+            value = null;
+            ((JComponent) getComponent()).setBorder(new LineBorder(Color.BLACK));
+            return super.getTableCellEditorComponent(table, cellValue, isSelected, row, column);
+        }
+
+        @Override
+        public boolean stopCellEditing() {
+            final String text = ((JTextField) getComponent()).getText().strip();
+            try {
+                value = text.isEmpty() ? null : parse.apply(text);
+            }
+            catch (NumberFormatException exception) {
+                ((JComponent) getComponent()).setBorder(new LineBorder(Color.RED));
+                status.setText(NOT_NUMBERS);
+                return false;
+            }
+            if (NOT_NUMBERS.equals(status.getText())) {
+                status.setText(DEFAULT_STATUS);
+            }
+            return super.stopCellEditing();
+        }
+
+        @Override
+        public Object getCellEditorValue() {
+            return value;
+        }
+    }
+
     private DefaultTableModel selectedModel() {
         final int index = exerciseList.getSelectedIndex();
         if (index < 0 || index >= models.size()) {
@@ -248,8 +302,11 @@ public class LogWorkoutView extends JPanel {
 
     /** Keeps a typed value the user hasn't entered yet, unless it isn't a number. */
     private void finishCellEdit() {
+        final String statusBefore = status.getText();
         if (setsTable.isEditing() && !setsTable.getCellEditor().stopCellEditing()) {
             setsTable.getCellEditor().cancelCellEditing();
+            // The text was dropped, so there's nothing left to fix
+            status.setText(NOT_NUMBERS.equals(statusBefore) ? DEFAULT_STATUS : statusBefore);
         }
     }
 
