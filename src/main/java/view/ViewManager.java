@@ -5,6 +5,7 @@ import interface_adapter.ViewManagerModel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.util.function.BooleanSupplier;
 
 /**
  * Shows whichever view the {@link ViewManagerModel} names. Each view is added under its view model's name.
@@ -53,6 +54,16 @@ public final class ViewManager extends JPanel {
     public void addSignedInDetailView(String viewName, String parentViewName, JPanel view) {
         sidebar.linkDetailView(viewName, parentViewName);
         addSignedInCard(viewName, view);
+    }
+
+    /**
+     * Adds a signed-in detail that can hold unsaved work. The sidebar runs confirmLeave before leaving it,
+     * and stays if it returns false.
+     */
+    public void addSignedInDetailView(String viewName, String parentViewName, JPanel view,
+                                      BooleanSupplier confirmLeave) {
+        addSignedInDetailView(viewName, parentViewName, view);
+        sidebar.addLeaveCheck(viewName, confirmLeave);
     }
 
     private void addSignedInCard(String viewName, JPanel view) {

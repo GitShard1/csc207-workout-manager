@@ -26,6 +26,9 @@ class ViewManagerTest {
     private JPanel logIn;
     private JPanel home;
     private JPanel following;
+    private JPanel guarded;
+    private boolean allowLeaving;
+    private int leaveAsked;
 
     @BeforeEach
     void buildViews() throws Exception {
@@ -38,6 +41,11 @@ class ViewManagerTest {
             views.addView("log in", logIn);
             views.addSignedInView("home", "Dashboard", home);
             views.addSignedInView("following", "Following", following);
+            guarded = new JPanel();
+            views.addSignedInDetailView("guarded", "home", guarded, () -> {
+                leaveAsked++;
+                return allowLeaving;
+            });
         });
     }
 
@@ -98,6 +106,44 @@ class ViewManagerTest {
         await(() -> hidden.get() == 1);
         onEdt(() -> viewManagerModel.setState("home"));
         await(() -> shown.get() == 2);
+    }
+
+    @Test
+    void sidebarStaysWhenTheScreenSaysNo() throws Exception {
+        onEdt(() -> {
+            viewManagerModel.setState("guarded");
+            sidebarButton("Following").doClick(0);
+
+            assertEquals(1, leaveAsked);
+            assertEquals("guarded", viewManagerModel.getState());
+            assertTrue(onScreen(guarded));
+            assertTrue(sidebarButton("Dashboard").isSelected());
+            assertFalse(sidebarButton("Following").isSelected());
+        });
+    }
+
+    @Test
+    void sidebarLeavesWhenTheScreenSaysYes() throws Exception {
+        onEdt(() -> {
+            allowLeaving = true;
+            viewManagerModel.setState("guarded");
+            sidebarButton("Following").doClick(0);
+
+            assertEquals(1, leaveAsked);
+            assertEquals("following", viewManagerModel.getState());
+            assertTrue(onScreen(following));
+        });
+    }
+
+    @Test
+    void sidebarDoesNotAskScreensWithoutACheck() throws Exception {
+        onEdt(() -> {
+            viewManagerModel.setState("home");
+            sidebarButton("Following").doClick(0);
+
+            assertEquals(0, leaveAsked);
+            assertEquals("following", viewManagerModel.getState());
+        });
     }
 
     private JToggleButton sidebarButton(String label) {
