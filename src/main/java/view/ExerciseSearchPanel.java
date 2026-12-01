@@ -19,12 +19,16 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumnModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -41,6 +45,12 @@ final class ExerciseSearchPanel extends JPanel {
     private static final Color CARD_BORDER = new Color(0xD9DDD9);
     private static final Color PICKED_ROW = new Color(0xD3E6D7);
     private static final Color MUTED_TEXT = new Color(0x6B6F6B);
+    // Of the width beyond each card's preferred size, the share the results get; the details get the rest
+    private static final double RESULTS_SHARE = 0.55;
+    private static final int NAME_COLUMN_WIDTH = 240;
+    private static final int SHORT_COLUMN_MIN_WIDTH = 70;
+    private static final int SHORT_COLUMN_WIDTH = 100;
+    private static final int SHORT_COLUMN_MAX_WIDTH = 140;
 
     private final SearchExercisesViewModel viewModel;
     private final JTextField nameField = new JTextField(18);
@@ -135,11 +145,18 @@ final class ExerciseSearchPanel extends JPanel {
     }
 
     private JPanel buildResultsAndDetails() {
-        // Results take the spare width; the details keep their preferred width, like the page design
-        final JPanel columns = new JPanel(new BorderLayout(12, 0));
+        // Both cards grow with the window, so the details (with the steps) get a fair share of a wide screen
+        final JPanel columns = new JPanel(new GridBagLayout());
         columns.setOpaque(false);
-        columns.add(buildResults(), BorderLayout.CENTER);
-        columns.add(buildDetails(), BorderLayout.EAST);
+        final GridBagConstraints cell = new GridBagConstraints();
+        cell.fill = GridBagConstraints.BOTH;
+        cell.weighty = 1;
+        cell.weightx = RESULTS_SHARE;
+        cell.insets = new Insets(0, 0, 0, 12);
+        columns.add(buildResults(), cell);
+        cell.weightx = 1 - RESULTS_SHARE;
+        cell.insets = new Insets(0, 0, 0, 0);
+        columns.add(buildDetails(), cell);
         return columns;
     }
 
@@ -158,16 +175,19 @@ final class ExerciseSearchPanel extends JPanel {
         final DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
         renderer.putClientProperty("html.disable", true);
         resultsTable.setDefaultRenderer(Object.class, renderer);
+        sizeColumns();
         final JScrollPane resultsScroll = new JScrollPane(resultsTable);
         resultsScroll.getViewport().setBackground(Color.WHITE);
         resultsScroll.setPreferredSize(new Dimension(440, 260));
+        results.setMinimumSize(new Dimension(320, 200));
         results.add(resultsScroll, BorderLayout.CENTER);
         return results;
     }
 
     private JPanel buildDetails() {
         card(detailsCard);
-        detailsCard.setPreferredSize(new Dimension(300, 0));
+        detailsCard.setPreferredSize(new Dimension(300, 260));
+        detailsCard.setMinimumSize(new Dimension(260, 200));
 
         // Fixed lines on top; the steps take the rest of the height
         final JPanel text = new JPanel(new BorderLayout(0, 4));
@@ -203,6 +223,17 @@ final class ExerciseSearchPanel extends JPanel {
 
         detailsCard.add(text, BorderLayout.CENTER);
         return detailsCard;
+    }
+
+    // Muscle, Equipment and Type hold short words, so they stop growing early and Name (long names) takes the rest
+    private void sizeColumns() {
+        final TableColumnModel columns = resultsTable.getColumnModel();
+        columns.getColumn(0).setPreferredWidth(NAME_COLUMN_WIDTH);
+        for (int column = 1; column < columns.getColumnCount(); column++) {
+            columns.getColumn(column).setMinWidth(SHORT_COLUMN_MIN_WIDTH);
+            columns.getColumn(column).setPreferredWidth(SHORT_COLUMN_WIDTH);
+            columns.getColumn(column).setMaxWidth(SHORT_COLUMN_MAX_WIDTH);
+        }
     }
 
     /** Puts a component above the exercise's name, such as its picture. */
