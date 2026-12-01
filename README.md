@@ -47,7 +47,7 @@ As a user, I want to see my history and personal records so I can see my own gro
 
 ### User Story 7
 
-As a signed-in user, I want to follow accounts by username and remove bookmarks I no longer need so I can keep a private Following list of accounts I want to find again.
+As a signed-in user, I want to follow accounts by username so I can see how often and how recently they worked out and remove accounts I no longer want to follow.
 
 ### User Story 8
 
@@ -291,20 +291,22 @@ A new personal record is a heavier weight than the user has lifted for that exer
 
 **Actor:** Signed-in user. **Precondition:** Signed in. **Trigger:** The user opens Following.
 
-**Success outcome:** The account appears once in the user's private Following list and is still there after signing back in.
+**Success outcome:** The account appears once in the user's private Following list, with its workout count for this month and latest workout date. The saved account is still there after signing back in.
 
-1. The system loads the user's saved accounts.
+1. The system loads the user's saved accounts and their activity summaries.
 2. The user searches for an exact username. The system shows that account's username and display name.
-3. The user chooses Follow on the displayed account. The system saves the bookmark and updates the list immediately.
+3. The user follows the displayed account. The system saves the bookmark and shows the account with its activity summary.
 
 **Extensions**
 
 - At step 1, if the list can't be loaded, the app explains the failure and the user can retry with Refresh.
 - At step 2, an invalid or unknown username clears the search result. A failed lookup also clears the result and shows a retry message. Saved bookmarks stay visible.
 - At step 3, a self-follow is rejected. An existing follow shows “Already following” and appears only once. If the save fails, the selected account stays available for retry.
+- At step 3, if the follow saves and the activity summary can't load, the system adds the account and lets the user retry loading activity.
+- An account with no workouts shows zero for the month and says it hasn't logged a workout yet.
 - If the user is signed out, the app asks them to sign in and clears the displayed accounts.
 
-The bookmark is visible only to its owner and takes effect without approval or notification. Following grants no extra access to the bookmarked account's profile, plans, or workout history.
+The bookmark is visible only to its owner and takes effect without approval or notification. Followers can see the workout count for the current month and the latest workout date. Detailed workout history and private plans are visible only to their owners.
 
 ### Unfollow an Account
 
@@ -435,12 +437,14 @@ The pair is directional and requires two different accounts. The database stores
 
 **Documentation:** [Auth](https://supabase.com/docs/guides/auth/passwords), [Data REST API](https://supabase.com/docs/guides/api)
 
-Supabase Auth handles registration, login, logout, and password changes. The `profiles` table stores usernames and display names. Following uses `find_follow_profile` for an exact username lookup and `list_following` for the signed-in owner's bookmarks. Supabase assigns the owner when the app saves a follow and limits reads and deletes to that owner's rows. Unfollow sends both account IDs to target one bookmark. Workout plans are stored one row per plan in `workout_plans`, with each plan's exercises copied into the row, so opening a plan never calls WorkoutX. Supabase assigns each plan's owner, keeps starter plans read-only, and `plan_name_taken` checks the signed-in account's plan names.
+Supabase Auth handles registration, login, logout, and password changes. The `profiles` table stores usernames and display names. Following uses `find_follow_profile` for an exact username lookup and `list_following_with_activity` for the viewer's saved accounts and their summaries. The RPC uses the viewer's desktop time zone for the current month and falls back to UTC if the time zone is unknown. Supabase assigns the owner when the app saves a follow and limits reads and deletes to that owner's rows. Unfollow sends both account IDs to target one bookmark.
+
+Workout plans are stored one row per plan in `workout_plans`, with each plan's exercises copied into the row, so opening a plan never calls WorkoutX. Supabase assigns each plan's owner, keeps starter plans read-only, and `plan_name_taken` checks the signed-in account's plan names.
 
 Workouts are stored in `workouts` (one in each row):
 
 - Each row keeps its own copy of the exercises and sets, history compatible with renaming or deleting the plan.
-- Only you can see your saved workouts. They are read-only and load newest first.
+- Only the owner can see individual saved workouts. They are read-only and load newest first.
 
 **API Name:** WorkoutX
 
@@ -464,7 +468,40 @@ Workouts are stored in `workouts` (one in each row):
 
 See the [entity class diagram](docs/entity-diagram.md).
 
+**Follow Account dependencies**
+
+These arrows show source dependencies. The app entry point supplies the concrete dependencies when it assembles the feature.
+
+```mermaid
+classDiagram
+    FollowingView --> FollowingController
+    FollowingView --> FollowingViewModel
+    FollowingController --> FollowAccountInputBoundary
+    FollowAccountInputBoundary <|.. FollowAccountInteractor
+    FollowAccountInteractor --> CurrentUserDataAccessInterface
+    FollowAccountInteractor --> FollowAccountDataAccessInterface
+    FollowAccountInteractor --> FollowingSummaryDataAccessInterface
+    FollowAccountInteractor --> SaveOutputBoundary
+    FollowAccountInteractor --> Follow
+    SaveOutputBoundary <|.. FollowingPresenter
+    FollowingPresenter --> FollowingViewModel
+    FollowAccountDataAccessInterface <|.. SupabaseFollowingDao
+    FollowingSummaryDataAccessInterface <|.. SupabaseFollowingDao
+```
+
+`SaveOutputBoundary` refers to `FollowingOutputBoundary.Save`.
+
+Following demonstrates interface segregation through separate read, lookup, and write contracts. It demonstrates dependency inversion by running the same interactors with the Supabase DAO in the app and in-memory gateways in tests. The app entry point can wire a different storage implementation without editing an interactor.
+
+Exercise search demonstrates the Decorator pattern. `CachingExerciseSearch` implements the same search interface as the service it wraps, so the application can add caching without changing the search interactor.
+
 ### Sequence Diagrams
+
+**Follow an Account**
+
+1. The view passes the selected account ID to the controller, which sends input data through the follow boundary.
+2. The interactor checks the session, creates the bookmark, and calls the bookmark writer. Once the bookmark is saved, it asks the summary reader for the updated list.
+3. The interactor reports the save and refresh outcomes through its output boundary. The presenter updates the view model and the view renders the rows and status.
 
 **Unfollow an Account**
 
@@ -525,10 +562,10 @@ In an IDE, add `OPENAI_API_KEY` to the run configuration's environment variables
 
 ### Following demo
 
-1. Sign in, open **Following**, and search for a second account by its exact username.
-2. Select **Follow**. The account appears immediately.
+1. Sign in, open **Following**, and search for a second account that has already logged a workout.
+2. Select **Follow**. The account appears with this month's workout count and the latest workout date.
 3. Select **Follow** again. The app shows **Already following** and still displays one row.
-4. Sign out, sign back in as the first account, and reopen **Following** to see the saved bookmark.
+4. Sign out, sign back in as the first account, and reopen **Following** to see the saved bookmark and its activity.
 5. Select the bookmark, then choose **Unfollow** beside **Refresh**. The row disappears immediately after the app confirms removal.
 6. Choose **Refresh**, then sign out and back in. Reopen **Following** and confirm the account is still absent.
 7. Search for the second account by username and choose **Follow** again. The bookmark reappears.
@@ -541,8 +578,8 @@ In an IDE, add `OPENAI_API_KEY` to the run configuration's environment variables
 
 - `./mvnw test` checks style and runs the unit tests. `./mvnw verify` also writes a coverage report to `target/site/jacoco/index.html`.
 - GitHub Actions runs the same checks on pull requests and pushes to `main`.
-- Apply the [profile](supabase/migrations/20261123190718_account_profiles.sql), [Following](supabase/migrations/20261124190842_follow_accounts.sql), [Unfollow](supabase/migrations/20261126233716_unfollow_accounts.sql), [workout plans](supabase/migrations/20261127200000_workout_plans.sql), [workout plan sharing](supabase/migrations/20261128052227_share_workout_plans.sql), and [workouts](supabase/migrations/20261128150000_workouts.sql) migrations in filename order when setting up a Supabase project. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to use a different project.
-- Following's unit tests use an in-memory DAO. Its HTTP tests use a loopback server. The [SQL privacy suite](supabase/tests/following_privacy.sql) checks ownership and database constraints in a migrated test project.
+- Apply all files in [Supabase migrations](supabase/migrations) in filename order when setting up a project. Apply the [Following workout summary migration](supabase/migrations/20261201190809_following_workout_summary.sql) before running the updated desktop client. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to use a different project.
+- Following's unit tests use in-memory gateways and its HTTP tests use a loopback server. The [SQL privacy suite](supabase/tests/following_privacy.sql) checks follow ownership, workout summary access, and month boundaries in a migrated test project.
 - Plan storage's HTTP tests use the same loopback server. The [plan SQL privacy suite](supabase/tests/workout_plans_privacy.sql) checks plan ownership, starter plans, and name rules in a migrated test project.
 - Build with AI's unit tests use a scripted plan generator. The OpenAI HTTP tests use the same loopback server, so they never send a real request.
 - Workout storage's HTTP tests use the same loopback server. The [workout SQL privacy suite](supabase/tests/workouts_privacy.sql) checks that workouts are private to their owner and can't be edited or deleted in a migrated test project.

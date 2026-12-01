@@ -6,6 +6,7 @@ import interface_adapter.following.FollowingState;
 import interface_adapter.following.FollowingViewModel;
 
 import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -27,7 +28,7 @@ public final class FollowingView extends JPanel {
     private final JLabel result = new JLabel();
     private final JButton follow = new JButton("Follow");
     private final JLabel status = new JLabel(" ");
-    private final JList<String> accounts = new JList<>();
+    private final JList<FollowingState.Item> accounts = new JList<>();
     private final JButton refresh = new JButton("Refresh");
     private final JButton unfollow = new JButton("Unfollow");
     private List<FollowingState.Item> renderedAccounts = List.of();
@@ -62,7 +63,7 @@ public final class FollowingView extends JPanel {
 
         accounts.setVisibleRowCount(5);
         accounts.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        accounts.setPrototypeCellValue("@username  -  Display name");
+        configureAccountRenderer();
         add(new JScrollPane(accounts), BorderLayout.CENTER);
         final JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
         actions.add(refresh);
@@ -82,9 +83,9 @@ public final class FollowingView extends JPanel {
         });
         accounts.addListSelectionListener(event -> updateUnfollowButton());
         unfollow.addActionListener(event -> {
-            final int selectedIndex = accounts.getSelectedIndex();
-            if (selectedIndex >= 0) {
-                final UUID selectedId = renderedAccounts.get(selectedIndex).accountId();
+            final FollowingState.Item selected = accounts.getSelectedValue();
+            if (selected != null) {
+                final UUID selectedId = selected.accountId();
                 run("Removing follow...", () -> controller.unfollow(selectedId));
             }
         });
@@ -104,6 +105,25 @@ public final class FollowingView extends JPanel {
 
     private void loadFollowing() {
         calls.load(() -> run("Loading Following...", controller::loadFollowing));
+    }
+
+    private void configureAccountRenderer() {
+        final DefaultListCellRenderer account = new DefaultListCellRenderer();
+        account.putClientProperty("html.disable", true);
+        final JLabel activity = new JLabel();
+        activity.setName("Following activity");
+        final JPanel row = new JPanel(new BorderLayout());
+        row.add(account, BorderLayout.NORTH);
+        row.add(activity, BorderLayout.CENTER);
+        activity.setBorder(new EmptyBorder(0, 2, 4, 2));
+        accounts.setCellRenderer((list, item, index, selected, focused) -> {
+            account.getListCellRendererComponent(list, item.label(), index, selected, focused);
+            activity.setText(item.activity());
+            activity.setFont(account.getFont());
+            activity.setForeground(account.getForeground());
+            row.setBackground(account.getBackground());
+            return row;
+        });
     }
 
     private void clear() {
@@ -126,7 +146,16 @@ public final class FollowingView extends JPanel {
         // Keep the selection when a result only changes the message, including after a failed unfollow.
         if (!renderedAccounts.equals(state.accounts())) {
             renderedAccounts = state.accounts();
-            accounts.setListData(renderedAccounts.stream().map(FollowingState.Item::label).toArray(String[]::new));
+            final FollowingState.Item selected = accounts.getSelectedValue();
+            accounts.setListData(renderedAccounts.toArray(FollowingState.Item[]::new));
+            if (selected != null) {
+                for (int index = 0; index < renderedAccounts.size(); index++) {
+                    if (selected.accountId().equals(renderedAccounts.get(index).accountId())) {
+                        accounts.setSelectedIndex(index);
+                        break;
+                    }
+                }
+            }
         }
         status.setText(state.message().isEmpty() ? " " : state.message());
     }

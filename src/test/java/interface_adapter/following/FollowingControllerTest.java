@@ -3,6 +3,7 @@ package interface_adapter.following;
 import org.junit.jupiter.api.Test;
 import use_case.following.FindFollowAccountInputData;
 import use_case.following.FollowAccountInputData;
+import use_case.following.LoadFollowingInputData;
 import use_case.unfollow_account.UnfollowAccountInputData;
 
 import java.util.ArrayList;
@@ -14,13 +15,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class FollowingControllerTest {
     private final List<Object> calls = new ArrayList<>();
     private final FollowingController controller =
-            new FollowingController(() -> calls.add("load"), calls::add, calls::add, calls::add);
+            new FollowingController(calls::add, calls::add, calls::add, calls::add);
 
     @Test
     void loadsThroughTheLoadBoundary() {
         controller.loadFollowing();
 
-        assertEquals(List.of("load"), calls);
+        assertEquals(List.of(new LoadFollowingInputData()), calls);
     }
 
     @Test

@@ -9,6 +9,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import use_case.account.AccountProfile;
+import use_case.account.CurrentUserDataAccessInterface;
+import use_case.following.FollowAccountDataAccessInterface.SaveResult;
 import use_case.following.FollowingOutputBoundary.Failure;
 
 import java.util.ArrayList;
@@ -31,11 +33,16 @@ class FollowingInteractorTest {
     private final InMemoryBookmarks bookmarks = new InMemoryBookmarks();
     private final RecordingPresenter presenter = new RecordingPresenter();
     private Optional<User> signedIn = Optional.of(OWNER);
-    private final FollowingInteractor interactor = new FollowingInteractor(() -> signedIn, bookmarks, presenter);
+    private final CurrentUserDataAccessInterface currentUser = () -> signedIn;
+    private final LoadFollowingInputBoundary load = new LoadFollowingInteractor(currentUser, bookmarks, presenter);
+    private final FindFollowAccountInputBoundary lookup =
+            new FindFollowAccountInteractor(currentUser, bookmarks, presenter);
+    private final FollowAccountInputBoundary follow =
+            new FollowAccountInteractor(currentUser, bookmarks, bookmarks, presenter);
 
     @Test
     void loadsAnEmptyListForTheCurrentOwner() {
-        interactor.loadFollowing();
+        load.execute(new LoadFollowingInputData());
 
         assertEquals(List.of(new FollowingListOutputData(List.of())), presenter.events);
         assertEquals(List.of(OWNER_ID), bookmarks.calls);
@@ -47,12 +54,12 @@ class FollowingInteractorTest {
         bookmarks.saved.add(new Follow(OWNER_ID, ALEX.userID()));
         bookmarks.saved.add(new Follow(ALEX.userID(), CASEY.userID()));
 
-        interactor.loadFollowing();
+        load.execute(new LoadFollowingInputData());
 
-        final var output = new FollowingListOutputData(List.of(CASEY, ALEX));
+        final var output = new FollowingListOutputData(List.of(summary(CASEY), summary(ALEX)));
         assertEquals(List.of(output), presenter.events);
         assertEquals(List.of(OWNER_ID), bookmarks.calls);
-        final var mutable = new ArrayList<>(List.of(CASEY, ALEX));
+        final var mutable = new ArrayList<>(List.of(summary(CASEY), summary(ALEX)));
         final var snapshot = new FollowingListOutputData(mutable);
         mutable.clear();
         assertEquals(output, snapshot);
@@ -65,7 +72,7 @@ class FollowingInteractorTest {
         final var account = new AccountProfile(UUID.randomUUID(), expected, "Match");
         bookmarks.accounts.add(account);
 
-        interactor.findAccount(new FindFollowAccountInputData(input));
+        lookup.execute(new FindFollowAccountInputData(input));
 
         assertEquals(List.of(new FollowingAccountOutputData(account)), presenter.events);
         assertEquals(List.of(new Lookup(OWNER_ID, expected)), bookmarks.calls);
@@ -75,7 +82,7 @@ class FollowingInteractorTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "ab", "abcdefghijklmnopqrstuvwxy", "Alex", "alex smith", "alex-1", "aléx"})
     void rejectsInvalidUsernamesWithoutLookingThemUp(String input) {
-        interactor.findAccount(new FindFollowAccountInputData(input));
+        lookup.execute(new FindFollowAccountInputData(input));
 
         assertEquals(List.of(Failure.ACCOUNT_NOT_FOUND), presenter.events);
         assertTrue(bookmarks.calls.isEmpty());
@@ -83,7 +90,7 @@ class FollowingInteractorTest {
 
     @Test
     void reportsAnUnknownUsernameAfterOneLookup() {
-        interactor.findAccount(new FindFollowAccountInputData("missing"));
+        lookup.execute(new FindFollowAccountInputData("missing"));
 
         assertEquals(List.of(Failure.ACCOUNT_NOT_FOUND), presenter.events);
         assertEquals(List.of(new Lookup(OWNER_ID, "missing")), bookmarks.calls);
@@ -91,11 +98,11 @@ class FollowingInteractorTest {
 
     @Test
     void savesTheSelectedIdForTheSignedInOwner() {
-        interactor.follow(new FollowAccountInputData(ALEX.userID()));
+        follow.execute(new FollowAccountInputData(ALEX.userID()));
 
         final Follow pair = new Follow(OWNER_ID, ALEX.userID());
-        assertEquals(List.of(new FollowSavedOutputData(ALEX.userID(), false)), presenter.events);
-        assertEquals(List.of(pair), bookmarks.calls);
+        assertEquals(List.of(new FollowSavedOutputData(ALEX.userID(), false, refreshedAlex())), presenter.events);
+        assertEquals(List.of(pair, OWNER_ID), bookmarks.calls);
         assertEquals(List.of(pair), List.copyOf(bookmarks.saved));
     }
 
@@ -104,19 +111,31 @@ class FollowingInteractorTest {
         final Follow pair = new Follow(OWNER_ID, ALEX.userID());
         bookmarks.saved.add(pair);
 
-        interactor.follow(new FollowAccountInputData(ALEX.userID()));
+        follow.execute(new FollowAccountInputData(ALEX.userID()));
 
-        assertEquals(List.of(new FollowSavedOutputData(ALEX.userID(), true)), presenter.events);
-        assertEquals(List.of(pair), bookmarks.calls);
+        assertEquals(List.of(new FollowSavedOutputData(ALEX.userID(), true, refreshedAlex())), presenter.events);
+        assertEquals(List.of(pair, OWNER_ID), bookmarks.calls);
+        assertEquals(List.of(pair), List.copyOf(bookmarks.saved));
+    }
+
+    @Test
+    void reportsASuccessfulSaveEvenIfActivityCannotBeLoaded() {
+        bookmarks.failing = Action.LOAD;
+
+        follow.execute(new FollowAccountInputData(ALEX.userID()));
+
+        final Follow pair = new Follow(OWNER_ID, ALEX.userID());
+        assertEquals(List.of(new FollowSavedOutputData(ALEX.userID(), false, Optional.empty())), presenter.events);
+        assertEquals(List.of(pair, OWNER_ID), bookmarks.calls);
         assertEquals(List.of(pair), List.copyOf(bookmarks.saved));
     }
 
     @Test
     void reportsSaveFailureIfTheSelectedAccountDisappearsAfterLookup() {
-        interactor.findAccount(new FindFollowAccountInputData("alex_1"));
+        lookup.execute(new FindFollowAccountInputData("alex_1"));
         bookmarks.accounts.remove(ALEX);
 
-        interactor.follow(new FollowAccountInputData(ALEX.userID()));
+        follow.execute(new FollowAccountInputData(ALEX.userID()));
 
         assertEquals(List.of(new FollowingAccountOutputData(ALEX), Failure.SAVE_FAILED), presenter.events);
         assertEquals(List.of(new Lookup(OWNER_ID, "alex_1"), new Follow(OWNER_ID, ALEX.userID())), bookmarks.calls);
@@ -125,7 +144,7 @@ class FollowingInteractorTest {
 
     @Test
     void rejectsASelfFollowWithoutSaving() {
-        interactor.follow(new FollowAccountInputData(OWNER_ID));
+        follow.execute(new FollowAccountInputData(OWNER_ID));
 
         assertEquals(List.of(Failure.CANNOT_FOLLOW_SELF), presenter.events);
         assertTrue(bookmarks.calls.isEmpty());
@@ -133,7 +152,7 @@ class FollowingInteractorTest {
 
     @Test
     void rejectsAMissingTargetWithoutSaving() {
-        interactor.follow(new FollowAccountInputData(null));
+        follow.execute(new FollowAccountInputData(null));
 
         assertEquals(List.of(Failure.ACCOUNT_NOT_FOUND), presenter.events);
         assertTrue(bookmarks.calls.isEmpty());
@@ -176,17 +195,26 @@ class FollowingInteractorTest {
 
     private void perform(Action action) {
         switch (action) {
-            case LOAD -> interactor.loadFollowing();
-            case LOOKUP -> interactor.findAccount(new FindFollowAccountInputData("alex_1"));
-            case SAVE -> interactor.follow(new FollowAccountInputData(ALEX.userID()));
+            case LOAD -> load.execute(new LoadFollowingInputData());
+            case LOOKUP -> lookup.execute(new FindFollowAccountInputData("alex_1"));
+            case SAVE -> follow.execute(new FollowAccountInputData(ALEX.userID()));
         }
+    }
+
+    private static Optional<FollowingListOutputData> refreshedAlex() {
+        return Optional.of(new FollowingListOutputData(List.of(summary(ALEX))));
+    }
+
+    private static FollowingAccountSummary summary(AccountProfile profile) {
+        return new FollowingAccountSummary(profile, 0, Optional.empty());
     }
 
     private enum Action { LOAD, LOOKUP, SAVE }
 
     private record Lookup(UUID owner, String username) { }
 
-    private static final class RecordingPresenter implements FollowingOutputBoundary {
+    private static final class RecordingPresenter implements FollowingOutputBoundary.Load,
+            FollowingOutputBoundary.Lookup, FollowingOutputBoundary.Save {
         private final List<Object> events = new ArrayList<>();
 
         @Override
@@ -210,35 +238,37 @@ class FollowingInteractorTest {
         }
     }
 
-    private static final class InMemoryBookmarks implements FollowingDataAccessInterface {
+    private static final class InMemoryBookmarks implements FollowingSummaryDataAccessInterface,
+            FindFollowAccountDataAccessInterface, FollowAccountDataAccessInterface {
         private final List<AccountProfile> accounts = new ArrayList<>(List.of(ALEX, CASEY));
         private final SequencedSet<Follow> saved = new LinkedHashSet<>();
         private final List<Object> calls = new ArrayList<>();
         private Action failing;
 
         @Override
-        public List<AccountProfile> list(UUID viewerId) throws RequestFailed {
+        public List<FollowingAccountSummary> list(UUID viewerId) throws FollowingRequestFailed {
             calls.add(viewerId);
             failIfRequested(Action.LOAD);
             return saved.stream().filter(follow -> viewerId.equals(follow.followerId()))
                     .flatMap(follow -> accounts.stream()
                             .filter(account -> follow.followedId().equals(account.userID())))
+                    .map(FollowingInteractorTest::summary)
                     .toList();
         }
 
         @Override
-        public Optional<AccountProfile> findByUsername(UUID viewerId, String username) throws RequestFailed {
+        public Optional<AccountProfile> findByUsername(UUID viewerId, String username) throws FollowingRequestFailed {
             calls.add(new Lookup(viewerId, username));
             failIfRequested(Action.LOOKUP);
             return accounts.stream().filter(account -> username.equals(account.username())).findFirst();
         }
 
         @Override
-        public SaveResult save(Follow follow) throws RequestFailed {
+        public SaveResult save(Follow follow) throws FollowingRequestFailed {
             calls.add(follow);
             failIfRequested(Action.SAVE);
             if (accounts.stream().noneMatch(account -> follow.followedId().equals(account.userID()))) {
-                throw new RequestFailed();
+                throw new FollowingRequestFailed();
             }
             if (saved.contains(follow)) {
                 return SaveResult.ALREADY_FOLLOWING;
@@ -247,9 +277,9 @@ class FollowingInteractorTest {
             return SaveResult.SAVED;
         }
 
-        private void failIfRequested(Action action) throws RequestFailed {
+        private void failIfRequested(Action action) throws FollowingRequestFailed {
             if (failing == action) {
-                throw new RequestFailed();
+                throw new FollowingRequestFailed();
             }
         }
     }

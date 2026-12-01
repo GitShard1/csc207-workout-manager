@@ -74,7 +74,9 @@ import use_case.create_plan.CreatePlanInteractor;
 import use_case.delete_plan.DeletePlanInteractor;
 import use_case.edit_plan.EditPlanInteractor;
 import use_case.finish_workout.FinishWorkoutInteractor;
-import use_case.following.FollowingInteractor;
+import use_case.following.FindFollowAccountInteractor;
+import use_case.following.FollowAccountInteractor;
+import use_case.following.LoadFollowingInteractor;
 import use_case.list_plans.ListPlansInteractor;
 import use_case.load_home.LoadHomeInteractor;
 import use_case.login.LogInInteractor;
@@ -187,9 +189,10 @@ public final class WorkoutManagerApp {
                 new LogOutPresenter(viewManagerModel, logInViewModel, homeViewModel)));
         final SupabaseFollowingDao bookmarks = new SupabaseFollowingDao(client, session);
         final FollowingPresenter followingPresenter = new FollowingPresenter(followingViewModel);
-        final FollowingInteractor followingInteractor = new FollowingInteractor(session, bookmarks, followingPresenter);
         final FollowingController following = new FollowingController(
-                followingInteractor, followingInteractor, followingInteractor,
+                new LoadFollowingInteractor(session, bookmarks, followingPresenter),
+                new FindFollowAccountInteractor(session, bookmarks, followingPresenter),
+                new FollowAccountInteractor(session, bookmarks, bookmarks, followingPresenter),
                 new UnfollowAccountInteractor(session, bookmarks, followingPresenter));
 
         // Change Password (#22)

@@ -5,6 +5,7 @@ import use_case.following.FindFollowAccountInputData;
 import use_case.following.FollowAccountInputBoundary;
 import use_case.following.FollowAccountInputData;
 import use_case.following.LoadFollowingInputBoundary;
+import use_case.following.LoadFollowingInputData;
 import use_case.unfollow_account.UnfollowAccountInputBoundary;
 import use_case.unfollow_account.UnfollowAccountInputData;
 
@@ -25,15 +26,15 @@ public final class FollowingController {
     }
 
     public void loadFollowing() {
-        load.loadFollowing();
+        load.execute(new LoadFollowingInputData());
     }
 
     public void findAccount(String username) {
-        lookup.findAccount(new FindFollowAccountInputData(username));
+        lookup.execute(new FindFollowAccountInputData(username));
     }
 
     public void follow(UUID followedId) {
-        save.follow(new FollowAccountInputData(followedId));
+        save.execute(new FollowAccountInputData(followedId));
     }
 
     public void unfollow(UUID followedId) {

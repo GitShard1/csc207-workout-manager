@@ -13,5 +13,5 @@ public record FollowingState(Item result, List<Item> accounts, String message) {
     }
 
     /** Display data derived from a profile returned by the account service. */
-    public record Item(UUID accountId, String username, String label) { }
+    public record Item(UUID accountId, String username, String label, String activity) { }
 }
