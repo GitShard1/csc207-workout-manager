@@ -22,6 +22,8 @@ import interface_adapter.plans.ListPlansController;
 import interface_adapter.plans.ListPlansPresenter;
 import interface_adapter.plans.PlansOpenPlanPresenter;
 import interface_adapter.plans.PlansViewModel;
+import interface_adapter.search_exercises.SearchExercisesController;
+import interface_adapter.search_exercises.SearchExercisesViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import use_case.account.AuthSession;
@@ -106,7 +108,8 @@ class WorkoutPlansViewTest {
                     editorModel, navigation, controller, sharingModel, responses,
                     () -> sessions.currentUser().map(User::getUserID).orElse(null));
             editor = new PlanEditorView(editorModel, new CreatePlanController(input -> { }),
-                    new EditPlanController(input -> { }), navigation, responses);
+                    new EditPlanController(input -> { }), navigation, responses,
+                    new SearchExercisesViewModel(), new SearchExercisesController(input -> { }));
             views = new ViewManager(navigation);
             views.addView("log in", new JPanel());
             views.addSignedInView("home", "Dashboard", new JPanel());

@@ -14,6 +14,8 @@ import interface_adapter.plan_editor.OpenPlanPresenter;
 import interface_adapter.plan_editor.PlanEditorState;
 import interface_adapter.plan_editor.PlanEditorViewModel;
 import interface_adapter.plans.PlansViewModel;
+import interface_adapter.search_exercises.SearchExercisesController;
+import interface_adapter.search_exercises.SearchExercisesViewModel;
 import org.junit.jupiter.api.Test;
 import use_case.build_ai_plan.BuildAiPlanOutputData;
 import use_case.create_plan.CreatePlanInputData;
@@ -70,6 +72,9 @@ class PlanEditorViewTest {
     private final ScriptedEditPlan editPlan = new ScriptedEditPlan(editPresenter);
     private final EditPlanController editController = new EditPlanController(editPlan);
     private final OpenPlanPresenter openPresenter = new OpenPlanPresenter(viewModel, viewManagerModel);
+    private final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
+    private final SearchExercisesViewModel searchViewModel = new SearchExercisesViewModel();
+    private final SearchExercisesController searchController = new SearchExercisesController(input -> { });
 
     private volatile UUID openedId;
     private final OpenPlanController openController = new OpenPlanController(request -> {
@@ -108,7 +113,6 @@ class PlanEditorViewTest {
     @Test
     void ownedPlanSaveFailureKeepsPlanIdentityAndEditsForRetry() throws Exception {
         final var attempts = new AtomicInteger();
-        final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
         final EditPlanPresenter presenter = new EditPlanPresenter(viewModel, viewManagerModel, responses::publish);
         final EditPlanController controller = new EditPlanController(input -> {
             assertEquals(PLAN_ID, input.planId());
@@ -124,7 +128,7 @@ class PlanEditorViewTest {
         });
         onEdt(() -> {
             view = new PlanEditorView(viewModel, new CreatePlanController(request -> { }), controller,
-                    viewManagerModel, responses);
+                    viewManagerModel, responses, searchViewModel, searchController);
             viewModel.setState(new PlanEditorState(PLAN_ID, "Push Day", List.of(
                     new PlanEditorState.ExerciseRow("0025", "Barbell Bench Press", 3, 8, 60.0)), null));
             viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
@@ -262,7 +266,7 @@ class PlanEditorViewTest {
     void cancelGoesToWorkoutPlansTest() throws Exception {
         build();
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
-        onEdt(() -> button(view, "Cancel").doClick(0));
+        onEdt(() -> button(view, "Back to Workout Plans").doClick(0));
 
         assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
     }
@@ -271,7 +275,7 @@ class PlanEditorViewTest {
     void cancelBlankNewPlanDoesNotAskTest() throws Exception {
         build();
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
-        onEdt(() -> button(view, "Cancel").doClick(0));
+        onEdt(() -> button(view, "Back to Workout Plans").doClick(0));
 
         assertEquals(0, discardAsked);
         assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
@@ -284,7 +288,7 @@ class PlanEditorViewTest {
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
         onEdt(() -> {
             field(view, "Plan name").setText("Leg Day");
-            button(view, "Cancel").doClick(0);
+            button(view, "Back to Workout Plans").doClick(0);
         });
 
         assertEquals(1, discardAsked);
@@ -299,7 +303,7 @@ class PlanEditorViewTest {
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
         onEdt(() -> {
             field(view, "Plan name").setText("Leg Day");
-            button(view, "Cancel").doClick(0);
+            button(view, "Back to Workout Plans").doClick(0);
         });
 
         assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
@@ -313,7 +317,7 @@ class PlanEditorViewTest {
         discardConfirmed = false;
         onEdt(() -> {
             field(view, "Plan name").setText("Something else");
-            button(view, "Cancel").doClick(0);
+            button(view, "Back to Workout Plans").doClick(0);
         });
 
         assertEquals(1, discardAsked);
@@ -331,7 +335,7 @@ class PlanEditorViewTest {
         discardConfirmed = false;
         onEdt(() -> {
             table(view).getModel().setValueAt(12, 0, REPS_COLUMN);
-            button(view, "Cancel").doClick(0);
+            button(view, "Back to Workout Plans").doClick(0);
         });
 
         assertEquals(1, discardAsked);
@@ -346,7 +350,7 @@ class PlanEditorViewTest {
         onEdt(() -> {
             table(view).editCellAt(0, SETS_COLUMN);
             ((JTextField) table(view).getEditorComponent()).setText("abc");
-            button(view, "Cancel").doClick(0);
+            button(view, "Back to Workout Plans").doClick(0);
         });
 
         assertEquals(1, discardAsked);
@@ -359,7 +363,7 @@ class PlanEditorViewTest {
         discardConfirmed = true;
         onEdt(() -> {
             field(view, "Plan name").setText("Something else");
-            button(view, "Cancel").doClick(0);
+            button(view, "Back to Workout Plans").doClick(0);
         });
 
         assertEquals(1, discardAsked);
@@ -374,7 +378,7 @@ class PlanEditorViewTest {
     @Test
     void cancelUnchangedPlanDoesNotAskTest() throws Exception {
         buildAndLoad();
-        onEdt(() -> button(view, "Cancel").doClick(0));
+        onEdt(() -> button(view, "Back to Workout Plans").doClick(0));
 
         assertEquals(0, discardAsked);
         assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
@@ -395,7 +399,7 @@ class PlanEditorViewTest {
 
         await(() -> button(view, "Save plan").isEnabled());
 
-        onEdt(() -> button(view, "Cancel").doClick(0));
+        onEdt(() -> button(view, "Back to Workout Plans").doClick(0));
 
         assertEquals(0, discardAsked);
         assertEquals(PlansViewModel.VIEW_NAME, viewManagerModel.getState());
@@ -477,11 +481,10 @@ class PlanEditorViewTest {
 
     @Test
     void sidebarAsksBeforeLeavingAnEditedPlanTest() throws Exception {
-        final PageResponses responses = new PageResponses(() -> 0, (generation, request) -> request.run());
         final AtomicReference<ViewManager> views = new AtomicReference<>();
         onEdt(() -> {
             view = new PlanEditorView(viewModel, new CreatePlanController(request -> { }), editController,
-                    viewManagerModel, responses) {
+                    viewManagerModel, responses, searchViewModel, searchController) {
                 @Override
                 boolean confirmDiscard() {
                     discardAsked++;
@@ -526,7 +529,7 @@ class PlanEditorViewTest {
     @Test
     void createAfterCancellingAnEditIsBlankTest() throws Exception {
         buildAndLoad();
-        onEdt(() -> button(view, "Cancel").doClick(0));
+        onEdt(() -> button(view, "Back to Workout Plans").doClick(0));
         viewManagerModel.setState(PlanEditorViewModel.VIEW_NAME);
 
         onEdt(() -> {
@@ -558,7 +561,7 @@ class PlanEditorViewTest {
 
         onEdt(() -> assertEquals("Error: Plan name is required.", label(view, "Plan editor status").getText()));
 
-        onEdt(() -> button(view, "Cancel").doClick(0));
+        onEdt(() -> button(view, "Back to Workout Plans").doClick(0));
 
         assertEquals(1, discardAsked);
         onEdt(() -> assertEquals(" ", label(view, "Plan editor status").getText()));
@@ -571,7 +574,8 @@ class PlanEditorViewTest {
             createPresenter.prepareSuccessView(
                     new CreatePlanOutputData(UUID.randomUUID(), request.name(), request.exercises().size()));
         });
-        onEdt(() -> view = new PlanEditorView(viewModel, createController, editController, viewManagerModel) {
+        onEdt(() -> view = new PlanEditorView(viewModel, createController, editController, viewManagerModel,
+                responses, searchViewModel, searchController) {
             @Override
             boolean confirmDiscard() {
                 discardAsked++;
