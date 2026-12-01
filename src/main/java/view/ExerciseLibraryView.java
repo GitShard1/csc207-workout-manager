@@ -30,6 +30,8 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Image;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -48,8 +50,12 @@ public final class ExerciseLibraryView extends JPanel {
     private static final Color ADDED_TEXT = new Color(0x2E6B3F);
     private static final Color ERROR_TEXT = new Color(0xB3261E);
 
-    // WorkoutX GIFs are square
-    private static final int PICTURE_SIZE = 140;
+    // WorkoutX GIFs are square, 360 px; the box grows with the details card between these sizes
+    private static final int MIN_PICTURE_SIZE = 140;
+    private static final int MAX_PICTURE_SIZE = 360;
+    private static final int PICTURE_MARGIN = 10;
+    // At most this share of the details card's height, so the steps keep room
+    private static final double PICTURE_HEIGHT_SHARE = 0.45;
 
     private final ExerciseSearchPanel search;
     private final PageCalls calls;
@@ -68,6 +74,9 @@ public final class ExerciseLibraryView extends JPanel {
 
     // The exercise the picture box is showing or loading, so a late answer for an earlier pick is ignored
     private String pictureFor;
+    // The animation on show at full size, kept so the box can rescale it when it grows or shrinks
+    private Image animation;
+    private int pictureSize = MIN_PICTURE_SIZE;
 
     /**
      * Builds the page.
@@ -153,7 +162,13 @@ public final class ExerciseLibraryView extends JPanel {
         picture.setOpaque(true);
         picture.setBackground(new Color(0xF2F3F2));
         picture.setBorder(BorderFactory.createDashedBorder(Color.LIGHT_GRAY, 4, 3));
-        picture.setPreferredSize(new Dimension(PICTURE_SIZE + 20, PICTURE_SIZE + 20));
+        setPictureBoxSize();
+        picture.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                fitPicture();
+            }
+        });
         return picture;
     }
 
@@ -243,6 +258,7 @@ public final class ExerciseLibraryView extends JPanel {
 
         pictureFor = exerciseId;
         picture.setIcon(null);
+        animation = null;
         if (exerciseId == null) {
             picture.setText(NO_PICTURE_YET);
             return;
@@ -255,22 +271,46 @@ public final class ExerciseLibraryView extends JPanel {
         }, () -> { });
     }
 
+    // The box's width follows the details card; its height is set from that width, up to a share of the card
+    private void fitPicture() {
+        final int byWidth = picture.getWidth() - 2 * PICTURE_MARGIN;
+        final int byHeight = (int) (picture.getParent().getHeight() * PICTURE_HEIGHT_SHARE);
+        final int size = Math.max(MIN_PICTURE_SIZE, Math.min(MAX_PICTURE_SIZE, Math.min(byWidth, byHeight)));
+        if (size != pictureSize) {
+            pictureSize = size;
+            setPictureBoxSize();
+            picture.revalidate();
+            showAnimation();
+        }
+    }
+
+    private void setPictureBoxSize() {
+        picture.setPreferredSize(new Dimension(pictureSize + 2 * PICTURE_MARGIN, pictureSize + 2 * PICTURE_MARGIN));
+    }
+
+    private void showAnimation() {
+        if (animation != null) {
+            // A scaled GIF keeps animating
+            picture.setIcon(new ImageIcon(animation.getScaledInstance(pictureSize, pictureSize, Image.SCALE_DEFAULT)));
+        }
+    }
+
     private void renderPicture(ExerciseMediaState state) {
         if (state.exerciseId() == null || !state.exerciseId().equals(pictureFor)) {
             return;
         }
 
-        final ImageIcon animation = state.animation() == null ? null : new ImageIcon(state.animation());
+        final ImageIcon loaded = state.animation() == null ? null : new ImageIcon(state.animation());
         // Not getImageLoadStatus(): Swing reports an animated GIF as ABORTED even after it loaded fine
-        if (animation == null || animation.getIconWidth() <= 0) {
+        if (loaded == null || loaded.getIconWidth() <= 0) {
             picture.setIcon(null);
+            animation = null;
             picture.setText(state.message() == null ? PICTURE_FAILED : state.message());
             return;
         }
 
-        // A scaled GIF keeps animating
         picture.setText(null);
-        picture.setIcon(new ImageIcon(
-                animation.getImage().getScaledInstance(PICTURE_SIZE, PICTURE_SIZE, Image.SCALE_DEFAULT)));
+        animation = loaded.getImage();
+        showAnimation();
     }
 }
