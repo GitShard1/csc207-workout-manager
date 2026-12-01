@@ -5,12 +5,14 @@ import interface_adapter.search_exercises.SearchExercisesState;
 import interface_adapter.search_exercises.SearchExercisesViewModel;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -18,18 +20,27 @@ import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
  * The exercise search form with its results and the selected exercise's details. Used by the Exercise Library page
- * and by the plan editor's Add exercise dialog, each with its own view model and controller.
+ * and by the plan editor's Add exercise dialog, each with its own view model and controller. The page can put its
+ * own controls above and below the details (the exercise's picture, Add to plan).
  */
 final class ExerciseSearchPanel extends JPanel {
     static final String FAILURE_MESSAGE = "Something went wrong. Please try again.";
+    static final String NOTHING_PICKED = "Pick an exercise to see how to do it.";
+    static final String NO_STEPS = "No steps listed for this exercise.";
+
+    private static final Color CARD_BORDER = new Color(0xD9DDD9);
+    private static final Color PICKED_ROW = new Color(0xD3E6D7);
+    private static final Color MUTED_TEXT = new Color(0x6B6F6B);
 
     private final SearchExercisesViewModel viewModel;
     private final JTextField nameField = new JTextField(18);
@@ -39,15 +50,23 @@ final class ExerciseSearchPanel extends JPanel {
             new JComboBox<>(SearchExercisesViewModel.EQUIPMENT_CHOICES.toArray(String[]::new));
     private final JButton searchButton = new JButton("Search");
     private final JLabel status = new JLabel(" ");
+    private final JLabel resultsHeading = new JLabel();
     private final DefaultTableModel resultsModel = new DefaultTableModel(
-            new String[] {"Exercise", "Body part", "Main muscle", "Equipment", "Movement"}, 0) {
+            new String[] {"Name", "Muscle", "Equipment", "Type"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
         }
     };
     private final JTable resultsTable = new JTable(resultsModel);
-    private final JTextArea details = new JTextArea(8, 28);
+
+    private final JPanel detailsCard = new JPanel(new BorderLayout(0, 10));
+    private final JLabel detailsTitle = new JLabel(NOTHING_PICKED);
+    private final JLabel detailsSummary = new JLabel(" ");
+    private final JLabel primaryMuscle = new JLabel(" ");
+    private final JLabel secondaryMuscles = new JLabel(" ");
+    private final JLabel howToHeading = new JLabel("How to");
+    private final JTextArea details = new JTextArea(6, 24);
 
     private List<SearchExercisesState.ExerciseRow> shownRows = List.of();
     private boolean rebuilding;
@@ -56,11 +75,11 @@ final class ExerciseSearchPanel extends JPanel {
     /** {@code runSearch} runs a controller call; the owning page decides how it runs off the Swing thread. */
     ExerciseSearchPanel(SearchExercisesViewModel viewModel, SearchExercisesController controller,
                         Consumer<Runnable> runSearch) {
-        super(new BorderLayout(0, 8));
+        super(new BorderLayout(0, 12));
         this.viewModel = viewModel;
 
         add(buildForm(), BorderLayout.NORTH);
-        add(buildResults(), BorderLayout.CENTER);
+        add(buildResultsAndDetails(), BorderLayout.CENTER);
 
         final Runnable search = () -> {
             final String name = nameField.getText();
@@ -82,9 +101,19 @@ final class ExerciseSearchPanel extends JPanel {
         render(viewModel.getState());
     }
 
+    /** A white box with a thin border, the look of each section on the page. */
+    static JPanel card(JPanel content) {
+        content.setOpaque(true);
+        content.setBackground(Color.WHITE);
+        content.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CARD_BORDER),
+                BorderFactory.createEmptyBorder(12, 14, 12, 14)));
+        return content;
+    }
+
     private JPanel buildForm() {
         final JPanel form = new JPanel(new BorderLayout(0, 4));
-        final JPanel fields = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 0));
+        form.setOpaque(false);
+        final JPanel fields = card(new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0)));
         fields.add(labelFor("Name", nameField));
         fields.add(nameField);
         fields.add(labelFor("Body part", bodyPartBox));
@@ -105,25 +134,80 @@ final class ExerciseSearchPanel extends JPanel {
         return label;
     }
 
-    private JSplitPane buildResults() {
+    private JPanel buildResultsAndDetails() {
+        // Results take the spare width; the details keep their preferred width, like the page design
+        final JPanel columns = new JPanel(new BorderLayout(12, 0));
+        columns.setOpaque(false);
+        columns.add(buildResults(), BorderLayout.CENTER);
+        columns.add(buildDetails(), BorderLayout.EAST);
+        return columns;
+    }
+
+    private JPanel buildResults() {
+        final JPanel results = card(new JPanel(new BorderLayout(0, 8)));
+        resultsHeading.setName("Results heading");
+        resultsHeading.setFont(resultsHeading.getFont().deriveFont(Font.BOLD));
+        results.add(resultsHeading, BorderLayout.NORTH);
+
         resultsTable.setName("Exercise results");
         resultsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        resultsTable.setSelectionBackground(PICKED_ROW);
+        resultsTable.setSelectionForeground(resultsTable.getForeground());
+        resultsTable.setRowHeight(resultsTable.getRowHeight() + 8);
+        resultsTable.setShowVerticalLines(false);
         final DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
         renderer.putClientProperty("html.disable", true);
         resultsTable.setDefaultRenderer(Object.class, renderer);
         final JScrollPane resultsScroll = new JScrollPane(resultsTable);
-        resultsScroll.setPreferredSize(new Dimension(460, 240));
+        resultsScroll.setPreferredSize(new Dimension(440, 260));
+        results.add(resultsScroll, BorderLayout.CENTER);
+        return results;
+    }
+
+    private JPanel buildDetails() {
+        card(detailsCard);
+        detailsCard.setPreferredSize(new Dimension(300, 0));
+
+        final JPanel text = new JPanel();
+        text.setOpaque(false);
+        text.setLayout(new BoxLayout(text, BoxLayout.PAGE_AXIS));
+        detailsTitle.setName("Exercise name");
+        detailsTitle.setFont(detailsTitle.getFont().deriveFont(Font.BOLD, detailsTitle.getFont().getSize2D() + 5));
+        detailsSummary.setName("Exercise summary");
+        detailsSummary.setForeground(MUTED_TEXT);
+        primaryMuscle.setName("Primary muscle");
+        secondaryMuscles.setName("Secondary muscles");
+        howToHeading.setFont(howToHeading.getFont().deriveFont(Font.BOLD));
+        for (JComponent line : List.of(detailsTitle, detailsSummary, primaryMuscle, secondaryMuscles)) {
+            line.setAlignmentX(LEFT_ALIGNMENT);
+            text.add(line);
+            text.add(Box.createVerticalStrut(4));
+        }
+        text.add(Box.createVerticalStrut(6));
+        howToHeading.setAlignmentX(LEFT_ALIGNMENT);
+        text.add(howToHeading);
+        text.add(Box.createVerticalStrut(4));
 
         details.setName("Exercise details");
         details.setEditable(false);
         details.setLineWrap(true);
         details.setWrapStyleWord(true);
         final JScrollPane detailsScroll = new JScrollPane(details);
-        detailsScroll.setBorder(BorderFactory.createTitledBorder("Details"));
+        detailsScroll.setAlignmentX(LEFT_ALIGNMENT);
+        text.add(detailsScroll);
 
-        final JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, resultsScroll, detailsScroll);
-        split.setResizeWeight(0.65);
-        return split;
+        detailsCard.add(text, BorderLayout.CENTER);
+        return detailsCard;
+    }
+
+    /** Puts a component above the exercise's name, such as its picture. */
+    void setDetailsHeader(JComponent header) {
+        detailsCard.add(header, BorderLayout.NORTH);
+    }
+
+    /** Puts a component at the bottom of the details, such as Add to plan. */
+    void setDetailsFooter(JComponent footer) {
+        detailsCard.add(footer, BorderLayout.SOUTH);
     }
 
     /** The exercise picked in the results, or null when none is. */
@@ -172,20 +256,19 @@ final class ExerciseSearchPanel extends JPanel {
             shownRows = state.getRows();
             resultsModel.setRowCount(0);
             for (SearchExercisesState.ExerciseRow row : shownRows) {
-                resultsModel.addRow(new Object[] {row.getName(), row.getBodyPart(), row.getTarget(),
-                        row.getEquipment(), row.getMechanic()});
+                resultsModel.addRow(new Object[] {row.getName(), row.getBodyPart(), row.getEquipment(),
+                    row.getMechanic()});
             }
             rebuilding = false;
         }
+        resultsHeading.setText("Results (" + shownRows.size() + ")");
 
         if (state.getError() != null) {
             status.setText(state.getError());
         } else if (state.getNotice() != null) {
             status.setText(state.getNotice());
-        } else if (shownRows.isEmpty()) {
-            status.setText(" ");
         } else {
-            status.setText(shownRows.size() == 1 ? "1 exercise found." : shownRows.size() + " exercises found.");
+            status.setText(" ");
         }
 
         final SearchExercisesState.ExerciseRow selected = selectedExercise();
@@ -197,32 +280,53 @@ final class ExerciseSearchPanel extends JPanel {
             resultsTable.setRowSelectionInterval(selectedIndex, selectedIndex);
         }
         rebuilding = false;
-        details.setText(selected == null ? "" : describe(selected));
-        details.setCaretPosition(0);
+        showDetails(selected);
         selectionListener.run();
     }
 
-    private static String describe(SearchExercisesState.ExerciseRow row) {
-        final StringBuilder text = new StringBuilder(row.getName()).append('\n');
-        appendLine(text, "Body part", row.getBodyPart());
-        appendLine(text, "Main muscle", row.getTarget());
-        appendLine(text, "Secondary muscles", String.join(", ", row.getSecondaryMuscles()));
-        appendLine(text, "Equipment", row.getEquipment());
-        appendLine(text, "Movement", row.getMechanic());
-        if (!row.getInstructions().isEmpty()) {
-            text.append("\nInstructions\n");
-            int step = 1;
-            for (String instruction : row.getInstructions()) {
-                text.append(step).append(". ").append(instruction).append('\n');
-                step++;
+    private void showDetails(SearchExercisesState.ExerciseRow row) {
+        final boolean picked = row != null;
+        detailsTitle.setText(picked ? row.getName() : NOTHING_PICKED);
+        detailsSummary.setText(picked ? joinPresent(" · ", row.getBodyPart(), row.getEquipment(),
+                row.getMechanic()) : " ");
+        primaryMuscle.setText(picked && present(row.getTarget()) ? "Primary: " + row.getTarget() : " ");
+        secondaryMuscles.setText(picked && !row.getSecondaryMuscles().isEmpty()
+                ? "Secondary: " + String.join(", ", row.getSecondaryMuscles()) : " ");
+        howToHeading.setVisible(picked);
+        details.setText(picked ? numberedSteps(row.getInstructions()) : "");
+        details.setCaretPosition(0);
+    }
+
+    private static String numberedSteps(List<String> instructions) {
+        if (instructions.isEmpty()) {
+            return NO_STEPS;
+        }
+        final StringBuilder text = new StringBuilder();
+        int step = 1;
+        for (String instruction : instructions) {
+            if (!text.isEmpty()) {
+                text.append('\n');
+            }
+            text.append(step).append(". ").append(instruction);
+            step++;
+        }
+        return text.toString();
+    }
+
+    private static String joinPresent(String separator, String... values) {
+        final StringBuilder text = new StringBuilder();
+        for (String value : values) {
+            if (present(value)) {
+                if (!text.isEmpty()) {
+                    text.append(separator);
+                }
+                text.append(value);
             }
         }
         return text.toString();
     }
 
-    private static void appendLine(StringBuilder text, String label, String value) {
-        if (value != null && !value.isBlank()) {
-            text.append(label).append(": ").append(value).append('\n');
-        }
+    private static boolean present(String value) {
+        return value != null && !value.isBlank();
     }
 }

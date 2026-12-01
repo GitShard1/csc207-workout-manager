@@ -16,7 +16,6 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static view.SwingTestSupport.await;
 import static view.SwingTestSupport.button;
 import static view.SwingTestSupport.find;
@@ -43,14 +42,18 @@ class ExerciseLibraryViewTest {
         });
         await(() -> button(page, "Search").isEnabled() && results().getRowCount() > 0);
         onEdt(() -> {
-            assertEquals("1 exercise found.", label(page, "Search status").getText());
+            assertEquals("Results (1)", label(page, "Results heading").getText());
             assertEquals("Crunch", results().getValueAt(0, 0));
             results().setRowSelectionInterval(0, 0);
-            assertTrue(details().getText().contains("Movement: isolation"));
+            assertEquals("Crunch", label(page, "Exercise name").getText());
+            assertEquals("Waist · Body Weight · Isolation", label(page, "Exercise summary").getText());
+            // The built-in library has no steps
+            assertEquals(ExerciseSearchPanel.NO_STEPS, details().getText());
 
             navigation.setState(HomeViewModel.VIEW_NAME);
             assertEquals(0, results().getRowCount());
             assertEquals("", details().getText());
+            assertEquals(ExerciseSearchPanel.NOTHING_PICKED, label(page, "Exercise name").getText());
         });
     }
 
