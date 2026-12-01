@@ -25,7 +25,10 @@ import use_case.show_exercise_media.ExerciseMediaDataAccessInterface;
 import use_case.show_exercise_media.ExerciseMediaUnavailableException;
 import use_case.show_exercise_media.ShowExerciseMediaInteractor;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -166,9 +169,20 @@ class ExerciseLibraryViewTest {
         await(() -> button(page, "Search").isEnabled() && results().getRowCount() > 0);
     }
 
+    // Two frames, like WorkoutX's GIFs: Swing reports an animated GIF as ABORTED even when it loaded fine
     private static byte[] tinyGif() throws IOException {
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "gif", bytes);
+        final ImageWriter writer = ImageIO.getImageWritersByFormatName("gif").next();
+        try (ImageOutputStream out = ImageIO.createImageOutputStream(bytes)) {
+            writer.setOutput(out);
+            writer.prepareWriteSequence(null);
+            for (int type : new int[] {BufferedImage.TYPE_INT_RGB, BufferedImage.TYPE_INT_ARGB}) {
+                writer.writeToSequence(new IIOImage(new BufferedImage(4, 4, type), null, null), null);
+            }
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
         return bytes.toByteArray();
     }
 

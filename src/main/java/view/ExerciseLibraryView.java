@@ -30,7 +30,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Image;
-import java.awt.MediaTracker;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -262,7 +261,8 @@ public final class ExerciseLibraryView extends JPanel {
         }
 
         final ImageIcon animation = state.animation() == null ? null : new ImageIcon(state.animation());
-        if (animation == null || animation.getImageLoadStatus() != MediaTracker.COMPLETE) {
+        // Not getImageLoadStatus(): Swing reports an animated GIF as ABORTED even after it loaded fine
+        if (animation == null || animation.getIconWidth() <= 0) {
             picture.setIcon(null);
             picture.setText(state.message() == null ? PICTURE_FAILED : state.message());
             return;
