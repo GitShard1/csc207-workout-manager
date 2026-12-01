@@ -9,11 +9,14 @@ import interface_adapter.ViewManagerModel;
 import interface_adapter.build_ai_plan.BuildAiPlanController;
 import interface_adapter.build_ai_plan.BuildAiPlanPresenter;
 import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
+import interface_adapter.log_workout.StartWorkoutController;
 import interface_adapter.plan_editor.CreatePlanController;
 import interface_adapter.plan_editor.DeletePlanController;
 import interface_adapter.plan_editor.EditPlanController;
 import interface_adapter.plan_editor.OpenPlanController;
 import interface_adapter.plan_editor.PlanEditorViewModel;
+import interface_adapter.plan_sharing.PlanSharingController;
+import interface_adapter.plan_sharing.PlanSharingViewModel;
 import interface_adapter.plans.ListPlansController;
 import interface_adapter.plans.ListPlansPresenter;
 import interface_adapter.plans.PlansViewModel;
@@ -81,8 +84,9 @@ class BuildAiPlanViewTest {
                     new BuildAiPlanPresenter(aiModel, editorModel, navigation, responses::publish)));
 
             page = new PlansView(plansModel, list, new OpenPlanController(input -> { }),
-                    new DeletePlanController(input -> { }), null, editorModel, navigation, null, null, responses,
-                    buildAiPlan, aiModel) {
+                    new DeletePlanController(input -> { }), new StartWorkoutController(input -> { }),
+                    editorModel, navigation, new PlanSharingController(new NoPlanSharing()),
+                    new PlanSharingViewModel(), responses, buildAiPlan, aiModel) {
                 @Override
                 void showAiPlanDialog(JPanel content) {
                     dialog = content;
