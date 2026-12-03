@@ -6,7 +6,6 @@ import interface_adapter.home.HomeState;
 import interface_adapter.home.HomeViewModel;
 import interface_adapter.home.LoadHomeController;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
@@ -17,9 +16,7 @@ import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.LayoutManager;
@@ -51,12 +48,8 @@ public final class HomeView extends JPanel {
     private final JPanel recordColumns = new JPanel(new GridLayout(1, 0, GAP, 0));
     private final JLabel noRecords = new JLabel("No new personal records this month yet.");
     private final JLabel noWorkouts = new JLabel("No workouts yet. Finish one and it shows up here.");
-    private final DefaultTableModel recentRows = new DefaultTableModel(RECENT_COLUMNS, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
+    private final JTable recentTable = PageStyle.readOnlyTable(RECENT_COLUMNS, RECENT_ROWS_SHOWN, 120, 320, 80, 100);
+    private final DefaultTableModel recentRows = (DefaultTableModel) recentTable.getModel();
 
     private final HomeViewModel viewModel;
     private final LoadHomeController loadHomeController;
@@ -76,9 +69,11 @@ public final class HomeView extends JPanel {
         add(page, BorderLayout.NORTH);
 
         // Header: title, then who's signed in on one line
-        addLeft(page, bigger(new JLabel(HomeViewModel.TITLE)));
+        addLeft(page, PageStyle.bigger(new JLabel(HomeViewModel.TITLE)));
         signedInAs.setName("Signed in as");
         handle.setName("Handle");
+        PageStyle.muted(signedInAs);
+        PageStyle.muted(handle);
         final JPanel who = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
         who.add(signedInAs);
         who.add(Box.createHorizontalStrut(8));
@@ -98,7 +93,7 @@ public final class HomeView extends JPanel {
         // Personal records get the whole row, one column per record
         final JPanel records = card(new BorderLayout(0, 10));
         recordsTitle.setName("Personal records");
-        records.add(recordsTitle, BorderLayout.NORTH);
+        records.add(PageStyle.cardTitle(recordsTitle), BorderLayout.NORTH);
         recordColumns.setOpaque(false);
         records.add(recordColumns, BorderLayout.CENTER);
         noRecords.setName("No personal records");
@@ -106,11 +101,8 @@ public final class HomeView extends JPanel {
         page.add(Box.createVerticalStrut(GAP));
 
         final JPanel recent = card(new BorderLayout(0, 10));
-        recent.add(new JLabel("Recent workouts"), BorderLayout.NORTH);
-        final JTable recentTable = new JTable(recentRows);
+        recent.add(PageStyle.cardTitle(new JLabel("Recent workouts")), BorderLayout.NORTH);
         recentTable.setName("Recent workouts");
-        recentTable.setPreferredScrollableViewportSize(
-                new Dimension(400, recentTable.getRowHeight() * RECENT_ROWS_SHOWN));
         recent.add(new JScrollPane(recentTable), BorderLayout.CENTER);
         noWorkouts.setName("No workouts");
         recent.add(noWorkouts, BorderLayout.SOUTH);
@@ -184,9 +176,9 @@ public final class HomeView extends JPanel {
         card.setLayout(new BoxLayout(card, BoxLayout.PAGE_AXIS));
         addLeft(card, new JLabel(title));
         value.setName(title);
-        addLeft(card, bigger(value));
+        addLeft(card, PageStyle.bigger(value));
         change.setName(title + " change");
-        addLeft(card, lowered(change));
+        addLeft(card, PageStyle.muted(lowered(change)));
         return card;
     }
 
@@ -196,24 +188,18 @@ public final class HomeView extends JPanel {
         column.setOpaque(false);
         column.setLayout(new BoxLayout(column, BoxLayout.PAGE_AXIS));
         addLeft(column, new JLabel(record.exercise()));
-        addLeft(column, bigger(new JLabel(record.best())));
-        addLeft(column, lowered(new JLabel(record.previousBest())));
+        final JLabel best = PageStyle.bigger(new JLabel(record.best()));
+        best.setForeground(PageStyle.ACCENT);
+        addLeft(column, best);
+        addLeft(column, PageStyle.muted(lowered(new JLabel(record.previousBest()))));
         return column;
     }
 
     // White box with a thin grey line, like the Figma's cards
     private static JPanel card(LayoutManager layout) {
         final JPanel card = layout == null ? new JPanel() : new JPanel(layout);
-        card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0xD4D4D4)), new EmptyBorder(GAP, GAP, GAP, GAP)));
+        PageStyle.makeCard(card, GAP);
         return card;
-    }
-
-    // Titles and the numbers that matter, a bit bigger (not bold)
-    private static JLabel bigger(JLabel label) {
-        label.setFont(label.getFont().deriveFont(label.getFont().getSize2D() + 6));
-        return label;
     }
 
     // The line under a number sits a little lower, so it reads as a separate line

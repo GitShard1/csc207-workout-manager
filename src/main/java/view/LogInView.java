@@ -10,8 +10,7 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 
 public final class LogInView extends AccountForm {
-    // The app's name, as in the sidebar
-    static final String TITLE = "Form";
+    static final String TITLE = "Log in";
     static final String SUBTITLE = "Log in to keep tracking your workouts.";
     static final String SUBMIT = "Log in";
 

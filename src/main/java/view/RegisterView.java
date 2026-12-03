@@ -10,6 +10,7 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 
 public final class RegisterView extends AccountForm {
+    static final String TITLE = "Create an account";
     static final String SUBTITLE = "Create an account to start tracking your workouts.";
     static final String BACK_TO_LOG_IN = "Log in";
 
@@ -21,7 +22,7 @@ public final class RegisterView extends AccountForm {
     private final JPasswordField confirmation;
 
     public RegisterView(RegisterViewModel viewModel, RegisterController controller, ViewManagerModel viewManager) {
-        super(LogInView.TITLE, SUBTITLE);
+        super(TITLE, SUBTITLE);
         this.controller = controller;
         email = addTextField("Email", 'E');
         username = addTextField("Username", 'U');
