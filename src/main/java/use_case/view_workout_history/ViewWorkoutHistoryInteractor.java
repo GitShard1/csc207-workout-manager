@@ -51,7 +51,7 @@ public class ViewWorkoutHistoryInteractor implements ViewWorkoutHistoryInputBoun
         List<ViewWorkoutHistoryOutputData.PastWorkout> pastWorkouts = new ArrayList<>();
         for (Workout workout : workouts) {
             pastWorkouts.add(new ViewWorkoutHistoryOutputData.PastWorkout(workout.getWorkoutID(),
-                    workout.getDate(), workout.getPlanName(), doneExercises(workout)));
+                    workout.getDate(), workout.getPlanName(), doneExercises(workout), workout.getVolume()));
         }
 
         userPresenter.prepareSuccessView(new ViewWorkoutHistoryOutputData(pastWorkouts, bestLifts(workouts)));

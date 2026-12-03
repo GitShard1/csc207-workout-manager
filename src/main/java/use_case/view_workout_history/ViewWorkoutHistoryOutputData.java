@@ -42,12 +42,15 @@ public class ViewWorkoutHistoryOutputData {
         private final LocalDate date;
         private final String planName;
         private final List<DoneExercise> exercises;
+        private final double volume;
 
-        public PastWorkout(UUID workoutId, LocalDate date, String planName, List<DoneExercise> exercises) {
+        public PastWorkout(UUID workoutId, LocalDate date, String planName, List<DoneExercise> exercises,
+                           double volume) {
             this.workoutId = workoutId;
             this.date = date;
             this.planName = planName;
             this.exercises = List.copyOf(exercises);
+            this.volume = volume;
         }
 
         public UUID getWorkoutId() {
@@ -65,6 +68,11 @@ public class ViewWorkoutHistoryOutputData {
         /** In the order they were done. */
         public List<DoneExercise> getExercises() {
             return exercises;
+        }
+
+        /** Total kg lifted in this workout (Workout.getVolume(), same as the Dashboard). */
+        public double getVolume() {
+            return volume;
         }
     }
 

@@ -67,6 +67,10 @@ class ViewWorkoutHistoryInteractorTest {
         assertEquals(100, squat.getSets().get(0).weight());
         assertEquals(5, squat.getSets().get(0).reps());
         assertEquals(80, squat.getSets().get(1).weight());
+
+        // The workout's volume comes from Workout.getVolume(), same as the Dashboard
+        // 100 x 5 + 80 x 8
+        assertEquals(1140, first.getVolume());
         assertNull(presenter.error);
     }
 
