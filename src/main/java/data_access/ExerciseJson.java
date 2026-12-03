@@ -12,7 +12,6 @@ import static data_access.JsonFields.stringsToJson;
 /**
  * Converts one Exercise to and from the JSON stored inside a row (a plan's or a workout's exercises).
  * Stored rows keep a full copy of each exercise, so loading them never needs the exercise library.
- * Same fields as PlanJson writes, so the two stay readable by each other.
  */
 final class ExerciseJson {
     private ExerciseJson() { }
