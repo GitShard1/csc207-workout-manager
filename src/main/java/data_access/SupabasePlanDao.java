@@ -11,7 +11,6 @@ import use_case.list_plans.ListPlansUserDataAccessInterface;
 import use_case.open_plan.OpenPlanDataAccessInterface;
 import use_case.plan_common.PlanStorageUnavailableException;
 
-import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,19 +133,9 @@ public final class SupabasePlanDao implements CreatePlanDataAccessInterface, Ope
         }
     }
 
-    private interface SupabaseRequest {
-        HttpResponse<String> send() throws IOException, InterruptedException;
-    }
-
-    private static HttpResponse<String> send(SupabaseRequest request) throws PlanStorageUnavailableException {
-        try {
-            return request.send();
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new PlanStorageUnavailableException("Plans could not be reached.", exception);
-        } catch (IOException exception) {
-            throw new PlanStorageUnavailableException("Plans could not be reached.", exception);
-        }
+    private static HttpResponse<String> send(SupabaseRequests.Request request) throws PlanStorageUnavailableException {
+        return SupabaseRequests.send(request,
+                cause -> new PlanStorageUnavailableException("Plans could not be reached.", cause));
     }
 
     private static PlanStorageUnavailableException noSession() {
