@@ -59,4 +59,19 @@ public class Workout {
 
         return volume;
     }
+
+    /**
+     * Heaviest weight lifted for this exercise in this workout, or -1 when it wasn't done
+     * (same as LoggedExercise.getHeaviestWeight(), so 0 kg bodyweight still counts).
+     */
+    public double getHeaviestWeight(String exerciseID) {
+        double heaviest = -1;
+        for (LoggedExercise exercise : exercises) {
+            if (exercise.getExercise().getExerciseID().equals(exerciseID)) {
+                heaviest = Math.max(heaviest, exercise.getHeaviestWeight());
+            }
+        }
+
+        return heaviest;
+    }
 }
