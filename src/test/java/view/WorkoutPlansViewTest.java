@@ -365,7 +365,7 @@ class WorkoutPlansViewTest {
     }
 
     private void signIn(User user) {
-        sessions.start(new AuthSession(user.getUserID(), user.getUsername() + ".token"), user);
+        sessions.start(new AuthSession(user.getUserID(), user.getUsername() + ".token", "refresh-token"), user);
     }
 
     private void switchToRecipient() throws Exception {

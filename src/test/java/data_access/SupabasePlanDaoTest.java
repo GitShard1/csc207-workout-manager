@@ -58,7 +58,7 @@ final class SupabasePlanDaoTest {
     void setUp() throws IOException {
         server = new LoopbackSupabase();
         dao = new SupabasePlanDao(server.client(Duration.ofSeconds(3)), sessions);
-        sessions.start(new AuthSession(OWNER_ID, "owner.token"), OWNER);
+        sessions.start(new AuthSession(OWNER_ID, "owner.token", "refresh-token"), OWNER);
     }
 
     @AfterEach
@@ -195,7 +195,7 @@ final class SupabasePlanDaoTest {
                 new EditPlanPresenter(editor, navigation)));
         final User other = new User(UUID.randomUUID(), "other", "Other");
         server.enqueue(200, editorPlanRow(),
-                () -> sessions.start(new AuthSession(other.getUserID(), "other.token"), other));
+                () -> sessions.start(new AuthSession(other.getUserID(), "other.token", "refresh-token"), other));
 
         final long generation = sessions.generation();
         sessions.runForGeneration(generation, () -> edit.execute(PUSH_DAY.getWorkoutPlanID(), "Push Day",

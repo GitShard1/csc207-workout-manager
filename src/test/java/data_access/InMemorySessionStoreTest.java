@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class InMemorySessionStoreTest {
     private final InMemorySessionStore store = new InMemorySessionStore();
     private final UUID id = UUID.randomUUID();
-    private final AuthSession session = new AuthSession(id, "token");
+    private final AuthSession session = new AuthSession(id, "token", "refresh-token");
     private final User user = new User(id, "sam", "Sam");
 
     @Test
@@ -32,7 +32,7 @@ class InMemorySessionStoreTest {
 
     @Test
     void refusesAProfileThatBelongsToAnotherUser() {
-        final AuthSession otherSession = new AuthSession(UUID.randomUUID(), "token");
+        final AuthSession otherSession = new AuthSession(UUID.randomUUID(), "token", "refresh-token");
 
         assertThrows(IllegalArgumentException.class, () -> store.start(otherSession, user));
         assertTrue(store.currentUser().isEmpty());

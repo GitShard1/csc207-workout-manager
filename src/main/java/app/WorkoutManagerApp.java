@@ -8,6 +8,7 @@ import data_access.OpenAiPlanGenerator;
 import data_access.SupabaseAuthDataAccessObject;
 import data_access.SupabaseChangePasswordDataAccessObject;
 import data_access.SupabaseClient;
+import data_access.SupabaseSessionRefresher;
 import data_access.SupabaseFollowingDao;
 import data_access.SupabasePlanDao;
 import data_access.SupabasePlanSharingDao;
@@ -187,6 +188,8 @@ public final class WorkoutManagerApp {
                 session, new RegisterPresenter(viewManagerModel, registerViewModel, homeViewModel)));
         final LogOutController logOut = new LogOutController(new LogOutInteractor(session, auth,
                 new LogOutPresenter(viewManagerModel, logInViewModel, homeViewModel)));
+        // Access tokens last an hour; renew them on the way, and only send the user to Log In if that fails
+        client.onExpiredToken(new SupabaseSessionRefresher(auth, session, logOut::sessionExpired));
         final SupabaseFollowingDao bookmarks = new SupabaseFollowingDao(client, session);
         final FollowingPresenter followingPresenter = new FollowingPresenter(followingViewModel);
         final FollowingController following = new FollowingController(

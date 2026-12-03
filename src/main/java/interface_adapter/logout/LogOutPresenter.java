@@ -20,8 +20,17 @@ public final class LogOutPresenter implements LogOutOutputBoundary {
 
     @Override
     public void prepareSuccessView() {
+        showLogIn("You’re signed out.");
+    }
+
+    @Override
+    public void prepareSessionExpiredView() {
+        showLogIn("Your session expired. Log in again.");
+    }
+
+    private void showLogIn(String message) {
         home.setState(HomeState.empty());
-        logIn.setState(new LogInState(null, "You’re signed out."));
+        logIn.setState(new LogInState(null, message));
         viewManager.setState(logIn.getViewName());
     }
 }

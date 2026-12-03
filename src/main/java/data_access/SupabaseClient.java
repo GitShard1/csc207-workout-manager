@@ -12,11 +12,18 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+
+import static data_access.SupabaseJson.object;
+import static data_access.SupabaseJson.parse;
+import static data_access.SupabaseJson.string;
 
 public final class SupabaseClient {
     private static final String URL_SETTING = "SUPABASE_URL";
@@ -31,6 +38,7 @@ public final class SupabaseClient {
     private final String publishableKey;
     private final HttpClient http;
     private final Duration requestTimeout;
+    private volatile ExpiredTokenHandler expiredTokens = expiredToken -> Optional.empty();
 
     public static SupabaseClient fromEnvironment() {
         final Properties defaults = new Properties();
@@ -72,37 +80,69 @@ public final class SupabaseClient {
                 .build();
     }
 
+    /**
+     * Swaps an expired access token for a fresh one, so a request can be retried once without the user noticing.
+     * The default has none to give, which leaves the expired reply as it is.
+     */
+    public interface ExpiredTokenHandler {
+        /** A token to retry with in place of {@code expiredToken}, or empty if there is none. */
+        Optional<String> renewedToken(String expiredToken);
+    }
+
+    public void onExpiredToken(ExpiredTokenHandler handler) {
+        expiredTokens = Objects.requireNonNull(handler);
+    }
+
     HttpResponse<String> get(String path, String accessToken) throws IOException, InterruptedException {
-        return send(request(path, accessToken).GET().build());
+        return sendAs(accessToken, token -> request(path, token).GET().build());
     }
 
     HttpResponse<String> delete(String path, String accessToken) throws IOException, InterruptedException {
-        return send(request(path, accessToken).header("Prefer", "return=minimal").DELETE().build());
+        return sendAs(accessToken, token -> request(path, token).header("Prefer", "return=minimal").DELETE().build());
     }
 
     HttpResponse<String> post(String path, JsonObject body, String accessToken)
             throws IOException, InterruptedException {
-        final HttpRequest.Builder request = request(path, accessToken);
         if (body == null) {
-            return send(request.POST(HttpRequest.BodyPublishers.noBody()).build());
+            return sendAs(accessToken,
+                    token -> request(path, token).POST(HttpRequest.BodyPublishers.noBody()).build());
         }
-        return send(request.header("Content-Type", "application/json")
+        return sendAs(accessToken, token -> request(path, token).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build());
     }
 
     /** Same as post, but PUT. Change Password (#22) uses it to update the user. */
     HttpResponse<String> put(String path, JsonObject body, String accessToken)
             throws IOException, InterruptedException {
-        return send(request(path, accessToken).header("Content-Type", "application/json")
+        return sendAs(accessToken, token -> request(path, token).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body.toString())).build());
     }
 
     /** Same as post, but PATCH, and returns the changed rows so callers can tell whether anything changed. */
     HttpResponse<String> patch(String path, JsonObject body, String accessToken)
             throws IOException, InterruptedException {
-        return send(request(path, accessToken).header("Content-Type", "application/json")
+        return sendAs(accessToken, token -> request(path, token).header("Content-Type", "application/json")
                 .header("Prefer", "return=representation")
                 .method("PATCH", HttpRequest.BodyPublishers.ofString(body.toString())).build());
+    }
+
+    // Supabase checks the token before running anything, so retrying after an expired-token reply is safe
+    private HttpResponse<String> sendAs(String accessToken, Function<String, HttpRequest> build)
+            throws IOException, InterruptedException {
+        final HttpResponse<String> response = send(build.apply(accessToken));
+        if (accessToken == null || !isExpiredToken(response)) {
+            return response;
+        }
+        final Optional<String> renewed = expiredTokens.renewedToken(accessToken);
+        return renewed.isPresent() ? send(build.apply(renewed.get())) : response;
+    }
+
+    // The database API answers 401 for an expired token, and Auth answers 403 with bad_jwt
+    private static boolean isExpiredToken(HttpResponse<String> response) {
+        if (response.statusCode() == 401) {
+            return true;
+        }
+        return response.statusCode() == 403 && "bad_jwt".equals(string(object(parse(response.body())), "error_code"));
     }
 
     private HttpRequest.Builder request(String path, String accessToken) {

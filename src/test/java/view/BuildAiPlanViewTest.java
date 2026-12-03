@@ -71,7 +71,7 @@ class BuildAiPlanViewTest {
 
     @BeforeEach
     void buildViews() throws Exception {
-        sessions.start(new AuthSession(SAM.getUserID(), "sam.token"), SAM);
+        sessions.start(new AuthSession(SAM.getUserID(), "sam.token", "refresh-token"), SAM);
         onEdt(() -> {
             final PageResponses responses = new PageResponses(sessions::generation, sessions::runForGeneration);
             final PlansViewModel plansModel = new PlansViewModel();

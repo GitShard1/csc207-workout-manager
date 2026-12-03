@@ -288,7 +288,7 @@ class ExerciseProgressViewTest {
     }
 
     private void signIn(User user) {
-        session.start(new AuthSession(user.getUserID(), "test-token"), user);
+        session.start(new AuthSession(user.getUserID(), "test-token", "refresh-token"), user);
         navigation.setState(HOME);
     }
 
