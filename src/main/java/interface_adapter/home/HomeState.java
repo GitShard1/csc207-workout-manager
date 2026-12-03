@@ -32,16 +32,22 @@ public record HomeState(String signedInAs, String handle, Summary summary, Strin
      * {@code loaded} is false until Load Home has succeeded, so the page doesn't claim there are no workouts yet.
      */
     public record Summary(boolean loaded, String workoutsThisMonth, String workoutsChange, String volumeThisMonth,
-                          String volumeChange, List<RecentWorkoutRow> recentWorkouts) {
+                          String volumeChange, String personalRecordsTitle, List<PersonalRecordCard> personalRecords,
+                          List<RecentWorkoutRow> recentWorkouts) {
 
         public Summary {
+            personalRecords = List.copyOf(personalRecords);
             recentWorkouts = List.copyOf(recentWorkouts);
         }
 
         /** Nothing loaded yet. */
         public static Summary empty() {
-            return new Summary(false, "", "", "", "", List.of());
+            return new Summary(false, "", "", "", "", "Personal records this month", List.of(), List.of());
         }
+    }
+
+    /** One personal record on the Dashboard: "Squat", "100 kg", "was 95 kg, Nov 7". */
+    public record PersonalRecordCard(String exercise, String best, String previousBest) {
     }
 
     /** One row of the recent workouts table. */

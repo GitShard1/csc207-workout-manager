@@ -44,12 +44,19 @@ public class LoadHomePresenter implements LoadHomeOutputBoundary {
                     String.valueOf(workout.getExerciseCount()), kilograms(workout.getVolume())));
         }
 
+        List<HomeState.PersonalRecordCard> records = new ArrayList<>();
+        for (LoadHomeOutputData.PersonalRecord record : outputData.getPersonalRecords()) {
+            records.add(new HomeState.PersonalRecordCard(record.getExerciseName(), lift(record.getWeight()),
+                    "was " + lift(record.getPreviousBest()) + ", " + record.getDate().format(DATE)));
+        }
+        String recordsTitle = "Personal records this month (" + outputData.getPersonalRecordCount() + ")";
+
         long workoutsChange = outputData.getWorkoutsThisMonth() - outputData.getWorkoutsLastMonth();
         long volumeChange = Math.round(outputData.getVolumeThisMonth()) - Math.round(outputData.getVolumeLastMonth());
         HomeState.Summary summary = new HomeState.Summary(true,
                 String.valueOf(outputData.getWorkoutsThisMonth()), changeText(workoutsChange, ""),
                 kilograms(outputData.getVolumeThisMonth()), changeText(volumeChange, " kg"),
-                rows);
+                recordsTitle, records, rows);
 
         homeViewModel.setState(homeViewModel.getState().withSummary(summary));
     }
@@ -62,6 +69,11 @@ public class LoadHomePresenter implements LoadHomeOutputBoundary {
     // Totals in whole kg (adding up decimals can leave .0000001s), written the same way as the workout screens
     private static String kilograms(double kilograms) {
         return WorkoutFormat.weight(Math.round(kilograms)) + " kg";
+    }
+
+    // One lift keeps its decimals ("62.5 kg"), unlike the rounded totals
+    private static String lift(double kilograms) {
+        return WorkoutFormat.weight(kilograms) + " kg";
     }
 
     /** "+2 from last month", "-1500 kg from last month" or "Same as last month". */
