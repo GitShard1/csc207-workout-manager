@@ -1,14 +1,12 @@
 package entity;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * A user of the app, with their workout plans and the workouts they have done.
- * A new user starts with no plans and no workout history.
+ * A user of the app. Their workout plans and completed workouts are stored separately and refer back to
+ * the user by ID.
  */
 public class User {
     private static final Pattern USERNAME = Pattern.compile("[a-z0-9_]{3,24}");
@@ -17,11 +15,9 @@ public class User {
     private final UUID userID;
     private final String username;
     private String displayName;
-    private final List<WorkoutPlan> workoutPlans = new ArrayList<>();
-    private final List<Workout> workoutHistory = new ArrayList<>();
 
     /**
-     * Creates a user with no workout plans and no workout history.
+     * Creates a user.
      *
      * @param userID      the unique ID of the user
      * @param username    the name used to log in; must be unique, which the data-access layer checks
@@ -58,7 +54,4 @@ public class User {
         }
         this.displayName = displayName;
     }
-
-    public List<WorkoutPlan> getWorkoutPlans() { return workoutPlans; }
-    public List<Workout> getWorkoutHistory() { return workoutHistory; }
 }

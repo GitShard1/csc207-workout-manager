@@ -63,8 +63,6 @@ classDiagram
         UUID followedId
     }
 
-    User "1" *-- "0..*" WorkoutPlan : workoutPlans
-    User "1" *-- "0..*" Workout : workoutHistory
     WorkoutPlan "1" *-- "0..*" PlannedExercise : exercises (ordered)
     PlannedExercise --> Exercise
     Exercise --> BodyPart
@@ -73,6 +71,8 @@ classDiagram
     LoggedExercise "1" *-- "0..*" ExerciseSet : completedSets
 
     %% ID-only references (no object link)
+    WorkoutPlan ..> User : userOwnerID, copiedFromUserID
+    Workout ..> User : userOwnerID
     Workout ..> WorkoutPlan : planID
     Follow ..> User : followerId, followedId
 ```

@@ -10,10 +10,10 @@ import java.util.UUID;
  */
 public class WorkoutPlan {
     private final UUID workoutPlanID;
-    private String name;
+    private final String name;
     private final UUID userOwnerID;
     private final List<PlannedExercise> exercises; // ordered
-    private boolean workoutCompleted;
+    private final boolean workoutCompleted;
     private final boolean isPreset;
     private final UUID copiedFromUserID; // optional, may be null
 
@@ -43,12 +43,10 @@ public class WorkoutPlan {
 
     public UUID getWorkoutPlanID() { return workoutPlanID; }
     public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
     public UUID getUserOwnerID() { return userOwnerID; }
     /** Returns the exercises in order; the list cannot be modified. */
     public List<PlannedExercise> getExercises() { return exercises; }
     public boolean isWorkoutCompleted() { return workoutCompleted; }
-    public void setWorkoutCompleted(boolean workoutCompleted) { this.workoutCompleted = workoutCompleted; }
     public boolean isPreset() { return isPreset; }
     public UUID getCopiedFromUserID() { return copiedFromUserID; }
 }
