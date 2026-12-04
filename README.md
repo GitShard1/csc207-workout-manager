@@ -162,7 +162,7 @@ As a beginner, I want to describe my goals in my own words and get a starting pl
 
 1. The system loads the user's workouts.
 2. The system shows this month's workout count and total weight lifted (weight times reps over every set), each with the change from last month. Bodyweight sets logged at 0 kg add nothing to the weight lifted.
-3. The system shows how many exercises got a personal record this month, and the four newest with the new best, the best before this month and the day it was lifted. As in Log a Workout, a record has to beat every earlier workout, so an exercise done for the first time isn't one.
+3. The system shows how many exercises got a personal record this month, and the four newest with the new best, the best before this month and the day it was lifted. A record has to beat the exercise's best from before this month, so an exercise done for the first time isn't one.
 4. The system lists the user's five latest workouts with the date, plan name, number of exercises and weight lifted.
 
 **Extensions:**
@@ -264,7 +264,7 @@ A new personal record is a heavier weight than the user has lifted for that exer
 **Success outcome:** The user sees their past workouts, newest first, the sets of the one they pick, and their best lift for each exercise. Nothing in the system changes.
 
 1. The system loads the user's saved workouts.
-2. The system lists each workout's date and plan name, newest first.
+2. The system lists each workout's date, plan name, number of exercises and weight lifted, newest first.
 3. The system shows the user's total number of workouts and their heaviest weight for each exercise they have logged.
 4. The user picks a workout. The system shows each exercise in it with the weight and reps of every completed set.
 

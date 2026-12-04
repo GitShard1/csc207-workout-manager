@@ -97,8 +97,8 @@ public class LoadHomeInteractor implements LoadHomeInputBoundary {
     }
 
     /**
-     * This month's personal records, newest first. Same rule as Finish Workout: an exercise's heaviest this month
-     * has to beat its heaviest in every earlier workout, so doing an exercise for the first time isn't a record.
+     * This month's personal records, newest first. An exercise's heaviest this month has to beat its heaviest from
+     * before this month, so doing an exercise for the first time isn't a record (like Finish Workout's rule).
      */
     private static List<LoadHomeOutputData.PersonalRecord> personalRecordsIn(List<Workout> workouts,
                                                                              YearMonth thisMonth) {

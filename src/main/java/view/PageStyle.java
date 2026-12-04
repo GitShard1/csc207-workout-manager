@@ -1,19 +1,23 @@
 package view;
 
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 
 /**
- * The few looks the pages share, so the Dashboard and the log in card match and change in one place.
- * Plain Swing on purpose: white cards with a thin grey line, and slightly bigger text for what matters.
+ * The look and page layout the screens share (Dashboard, Workout History, Following, log in), so they match and
+ * change in one place. Plain Swing on purpose: white cards with a thin grey line, and slightly bigger text for
+ * what matters.
  */
 final class PageStyle {
     // The app's one colour (the log in card's green), used lightly: picked rows and personal records
@@ -22,7 +26,32 @@ final class PageStyle {
     static final Color CARD_LINE = new Color(0xD4D4D4);
     static final Color MUTED_TEXT = new Color(0x6B6F6B);
 
+    // Space between cards, and inside them
+    static final int GAP = 14;
+
+    // Every cell gets the same space before its text, so one border is shared
+    private static final EmptyBorder CELL_PADDING = new EmptyBorder(0, 5, 0, 5);
+
     private PageStyle() { }
+
+    /**
+     * Gives this page one column at the top and returns it to add to. The column sits in NORTH, which only gets
+     * the height it needs, so a bigger window never stretches the page's cards.
+     */
+    static JPanel page(JPanel view) {
+        view.setLayout(new BorderLayout());
+        final JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.PAGE_AXIS));
+        column.setBorder(new EmptyBorder(20, 24, 20, 24));
+        view.add(column, BorderLayout.NORTH);
+        return column;
+    }
+
+    /** Adds to a BoxLayout column on the left (BoxLayout lines things up by each part's own alignment). */
+    static void addLeft(JComponent parent, JComponent component) {
+        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        parent.add(component);
+    }
 
     /** Makes this panel a white box with a thin grey line and this much space inside. */
     static void makeCard(JComponent panel, int padding) {
@@ -65,6 +94,12 @@ final class PageStyle {
         return label;
     }
 
+    /** Titles and the numbers that matter, a bit bigger (not bold). */
+    static JLabel bigger(JLabel label) {
+        label.setFont(label.getFont().deriveFont(label.getFont().getSize2D() + 6));
+        return label;
+    }
+
     /** A card's title: a little bigger than the text under it (not bold). */
     static JLabel cardTitle(JLabel label) {
         label.setFont(label.getFont().deriveFont(label.getFont().getSize2D() + 2));
@@ -77,14 +112,8 @@ final class PageStyle {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                        boolean hasFocus, int row, int column) {
             super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-            setBorder(new EmptyBorder(0, 5, 0, 5));
+            setBorder(CELL_PADDING);
             return this;
         }
-    }
-
-    /** Titles and the numbers that matter, a bit bigger (not bold). */
-    static JLabel bigger(JLabel label) {
-        label.setFont(label.getFont().deriveFont(label.getFont().getSize2D() + 6));
-        return label;
     }
 }

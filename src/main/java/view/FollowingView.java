@@ -9,7 +9,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -18,7 +17,6 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.util.List;
 import java.util.UUID;
@@ -43,14 +41,11 @@ public final class FollowingView extends JPanel {
         this.controller = controller;
 
         // Same layout as the Dashboard and Workout History: header, then cards that keep their own height
-        final JPanel page = new JPanel();
-        page.setLayout(new BoxLayout(page, BoxLayout.PAGE_AXIS));
-        page.setBorder(new EmptyBorder(20, 24, 20, 24));
-        add(page, BorderLayout.NORTH);
-        addLeft(page, PageStyle.bigger(new JLabel(FollowingViewModel.TITLE)));
+        final JPanel page = PageStyle.page(this);
+        PageStyle.addLeft(page, PageStyle.bigger(new JLabel(FollowingViewModel.TITLE)));
         final JLabel subtitle = PageStyle.muted(new JLabel("Find people by username and keep up with their workouts."));
-        subtitle.setBorder(new EmptyBorder(0, 0, 14, 0));
-        addLeft(page, subtitle);
+        subtitle.setBorder(new EmptyBorder(0, 0, PageStyle.GAP, 0));
+        PageStyle.addLeft(page, subtitle);
 
         // Search card: username + Search, then the account found (Follow) and what's happening
         final JLabel usernameLabel = new JLabel("Username");
@@ -68,16 +63,17 @@ public final class FollowingView extends JPanel {
         status.setBorder(new EmptyBorder(2, 6, 0, 0));
         final JPanel searchCard = new JPanel();
         searchCard.setLayout(new BoxLayout(searchCard, BoxLayout.PAGE_AXIS));
-        PageStyle.makeCard(searchCard, 14);
+        PageStyle.makeCard(searchCard, PageStyle.GAP);
         final JLabel searchTitle = PageStyle.cardTitle(new JLabel("Find an account"));
         searchTitle.setBorder(new EmptyBorder(0, 6, 4, 0));
-        addLeft(searchCard, searchTitle);
-        addLeft(searchCard, searchRow);
-        addLeft(searchCard, resultRow);
-        addLeft(searchCard, PageStyle.muted(status));
-        addLeft(page, searchCard);
+        PageStyle.addLeft(searchCard, searchTitle);
+        PageStyle.addLeft(searchCard, searchRow);
+        PageStyle.addLeft(searchCard, resultRow);
+        PageStyle.addLeft(searchCard, status);
+        PageStyle.addLeft(page, searchCard);
 
-        // Following card: the accounts with their last workout, Refresh / Unfollow under them
+        // Following card: Refresh by the title (it reloads the whole list), the accounts with their last workout,
+        // and Unfollow under them (it needs a picked account)
         final JLabel listLabel = PageStyle.cardTitle(new JLabel("Following"));
         listLabel.setLabelFor(accounts);
         accounts.setVisibleRowCount(5);
@@ -92,12 +88,12 @@ public final class FollowingView extends JPanel {
         final JPanel actions = row();
         actions.add(unfollow);
         final JPanel listCard = new JPanel(new BorderLayout(0, 10));
-        PageStyle.makeCard(listCard, 14);
+        PageStyle.makeCard(listCard, PageStyle.GAP);
         listCard.add(listHeader, BorderLayout.NORTH);
         listCard.add(new JScrollPane(accounts), BorderLayout.CENTER);
         listCard.add(actions, BorderLayout.SOUTH);
-        page.add(Box.createVerticalStrut(14));
-        addLeft(page, listCard);
+        page.add(Box.createVerticalStrut(PageStyle.GAP));
+        PageStyle.addLeft(page, listCard);
 
         username.addActionListener(event -> search.doClick(0));
         search.addActionListener(event -> {
@@ -162,12 +158,6 @@ public final class FollowingView extends JPanel {
         final JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 6, 4));
         row.setOpaque(false);
         return row;
-    }
-
-    // BoxLayout lines things up by each part's alignment, so keep them all on the left
-    private static void addLeft(JPanel parent, JComponent component) {
-        component.setAlignmentX(Component.LEFT_ALIGNMENT);
-        parent.add(component);
     }
 
     private void clear() {

@@ -8,7 +8,6 @@ import interface_adapter.home.LoadHomeController;
 
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -16,7 +15,6 @@ import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.LayoutManager;
@@ -33,7 +31,6 @@ public final class HomeView extends JPanel {
 
     // Load Home sends at most 5 recent workouts, so the table is exactly that tall
     private static final int RECENT_ROWS_SHOWN = 5;
-    private static final int GAP = 14;
 
     private final JLabel signedInAs = new JLabel();
     private final JLabel handle = new JLabel();
@@ -45,7 +42,7 @@ public final class HomeView extends JPanel {
     private final JLabel volumeThisMonth = new JLabel();
     private final JLabel volumeChange = new JLabel();
     private final JLabel recordsTitle = new JLabel();
-    private final JPanel recordColumns = new JPanel(new GridLayout(1, 0, GAP, 0));
+    private final JPanel recordColumns = new JPanel(new GridLayout(1, 0, PageStyle.GAP, 0));
     private final JLabel noRecords = new JLabel("No new personal records this month yet.");
     private final JLabel noWorkouts = new JLabel("No workouts yet. Finish one and it shows up here.");
     private final JTable recentTable = PageStyle.readOnlyTable(RECENT_COLUMNS, RECENT_ROWS_SHOWN, 120, 320, 80, 100);
@@ -61,15 +58,11 @@ public final class HomeView extends JPanel {
         this.viewModel = viewModel;
         this.loadHomeController = loadHomeController;
         this.responses = responses;
-        // Everything goes in one column at the top (NORTH only gets what it needs, so nothing stretches)
-        setLayout(new BorderLayout());
-        final JPanel page = new JPanel();
-        page.setLayout(new BoxLayout(page, BoxLayout.PAGE_AXIS));
-        page.setBorder(new EmptyBorder(20, 24, 20, 24));
-        add(page, BorderLayout.NORTH);
+        // Everything goes in one column at the top, so nothing stretches
+        final JPanel page = PageStyle.page(this);
 
         // Header: title, then who's signed in on one line
-        addLeft(page, PageStyle.bigger(new JLabel(HomeViewModel.TITLE)));
+        PageStyle.addLeft(page, PageStyle.bigger(new JLabel(HomeViewModel.TITLE)));
         signedInAs.setName("Signed in as");
         handle.setName("Handle");
         PageStyle.muted(signedInAs);
@@ -78,17 +71,17 @@ public final class HomeView extends JPanel {
         who.add(signedInAs);
         who.add(Box.createHorizontalStrut(8));
         who.add(handle);
-        addLeft(page, who);
+        PageStyle.addLeft(page, who);
         error.setName("Dashboard error");
-        addLeft(page, error);
-        page.add(Box.createVerticalStrut(GAP - 4));
+        PageStyle.addLeft(page, error);
+        page.add(Box.createVerticalStrut(PageStyle.GAP - 4));
 
         // This month next to last month, like the Figma's stat cards
-        final JPanel stats = new JPanel(new GridLayout(1, 2, GAP, 0));
+        final JPanel stats = new JPanel(new GridLayout(1, 2, PageStyle.GAP, 0));
         stats.add(statCard("Workouts this month", workoutsThisMonth, workoutsChange));
         stats.add(statCard("Volume this month", volumeThisMonth, volumeChange));
-        addLeft(page, stats);
-        page.add(Box.createVerticalStrut(GAP));
+        PageStyle.addLeft(page, stats);
+        page.add(Box.createVerticalStrut(PageStyle.GAP));
 
         // Personal records get the whole row, one column per record
         final JPanel records = card(new BorderLayout(0, 10));
@@ -97,8 +90,8 @@ public final class HomeView extends JPanel {
         recordColumns.setOpaque(false);
         records.add(recordColumns, BorderLayout.CENTER);
         noRecords.setName("No personal records");
-        addLeft(page, records);
-        page.add(Box.createVerticalStrut(GAP));
+        PageStyle.addLeft(page, records);
+        page.add(Box.createVerticalStrut(PageStyle.GAP));
 
         final JPanel recent = card(new BorderLayout(0, 10));
         recent.add(PageStyle.cardTitle(new JLabel("Recent workouts")), BorderLayout.NORTH);
@@ -106,7 +99,7 @@ public final class HomeView extends JPanel {
         recent.add(new JScrollPane(recentTable), BorderLayout.CENTER);
         noWorkouts.setName("No workouts");
         recent.add(noWorkouts, BorderLayout.SOUTH);
-        addLeft(page, recent);
+        PageStyle.addLeft(page, recent);
 
         // Load the summary every time the Dashboard opens, and clear it when left so the next account never sees it
         calls = new PageCalls(HomeViewModel.VIEW_NAME, viewManagerModel, busy -> { },
@@ -174,11 +167,11 @@ public final class HomeView extends JPanel {
     private static JPanel statCard(String title, JLabel value, JLabel change) {
         final JPanel card = card(null);
         card.setLayout(new BoxLayout(card, BoxLayout.PAGE_AXIS));
-        addLeft(card, new JLabel(title));
+        PageStyle.addLeft(card, new JLabel(title));
         value.setName(title);
-        addLeft(card, PageStyle.bigger(value));
+        PageStyle.addLeft(card, PageStyle.bigger(value));
         change.setName(title + " change");
-        addLeft(card, PageStyle.muted(lowered(change)));
+        PageStyle.addLeft(card, PageStyle.muted(lowered(change)));
         return card;
     }
 
@@ -187,18 +180,18 @@ public final class HomeView extends JPanel {
         final JPanel column = new JPanel();
         column.setOpaque(false);
         column.setLayout(new BoxLayout(column, BoxLayout.PAGE_AXIS));
-        addLeft(column, new JLabel(record.exercise()));
+        PageStyle.addLeft(column, new JLabel(record.exercise()));
         final JLabel best = PageStyle.bigger(new JLabel(record.best()));
         best.setForeground(PageStyle.ACCENT);
-        addLeft(column, best);
-        addLeft(column, PageStyle.muted(lowered(new JLabel(record.previousBest()))));
+        PageStyle.addLeft(column, best);
+        PageStyle.addLeft(column, PageStyle.muted(lowered(new JLabel(record.previousBest()))));
         return column;
     }
 
     // White box with a thin grey line, like the Figma's cards
     private static JPanel card(LayoutManager layout) {
         final JPanel card = layout == null ? new JPanel() : new JPanel(layout);
-        PageStyle.makeCard(card, GAP);
+        PageStyle.makeCard(card, PageStyle.GAP);
         return card;
     }
 
@@ -208,9 +201,4 @@ public final class HomeView extends JPanel {
         return label;
     }
 
-    // BoxLayout lines things up by each part's alignment, so keep them all on the left
-    private static void addLeft(JComponent parent, JComponent component) {
-        component.setAlignmentX(Component.LEFT_ALIGNMENT);
-        parent.add(component);
-    }
 }
