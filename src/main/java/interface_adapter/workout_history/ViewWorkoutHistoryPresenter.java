@@ -41,25 +41,28 @@ public class ViewWorkoutHistoryPresenter implements ViewWorkoutHistoryOutputBoun
     private void applySuccess(ViewWorkoutHistoryOutputData outputData) {
         List<WorkoutHistoryState.WorkoutItem> items = new ArrayList<>();
         for (ViewWorkoutHistoryOutputData.PastWorkout workout : outputData.getWorkouts()) {
-            List<String> exerciseLines = new ArrayList<>();
+            List<WorkoutHistoryState.ExerciseRow> exercises = new ArrayList<>();
             for (ViewWorkoutHistoryOutputData.DoneExercise exercise : workout.getExercises()) {
-                exerciseLines.add(exercise.getName() + ": " + WorkoutFormat.sets(exercise.getSets()));
+                exercises.add(new WorkoutHistoryState.ExerciseRow(exercise.getName(),
+                        WorkoutFormat.sets(exercise.getSets())));
             }
 
+            // Same columns as the Dashboard's recent workouts
             items.add(new WorkoutHistoryState.WorkoutItem(workout.getWorkoutId(), workout.getDate().format(DATE),
-                    workout.getPlanName(), exerciseLines));
+                    workout.getPlanName(), String.valueOf(workout.getExercises().size()),
+                    WorkoutFormat.totalWeight(workout.getVolume()), exercises));
         }
 
-        // #9 step 6: total workouts + heaviest weight per exercise, same "Squat: 100 kg" wording as the summary page
-        int total = outputData.getTotalWorkouts();
-        String totalWorkouts = total + (total == 1 ? " workout" : " workouts");
+        // #9 step 6: total workouts + heaviest weight per exercise
+        String workoutsTitle = "Workouts (" + outputData.getTotalWorkouts() + ")";
 
-        List<String> bestLifts = new ArrayList<>();
+        List<WorkoutHistoryState.BestLiftRow> bestLifts = new ArrayList<>();
         for (ViewWorkoutHistoryOutputData.BestLift bestLift : outputData.getBestLifts()) {
-            bestLifts.add(bestLift.getName() + ": " + WorkoutFormat.weight(bestLift.getWeight()) + " kg");
+            bestLifts.add(new WorkoutHistoryState.BestLiftRow(bestLift.getName(),
+                    WorkoutFormat.kilograms(bestLift.getWeight())));
         }
 
-        workoutHistoryViewModel.setState(new WorkoutHistoryState(items, totalWorkouts, bestLifts, true, null));
+        workoutHistoryViewModel.setState(new WorkoutHistoryState(items, workoutsTitle, bestLifts, true, null));
     }
 
     @Override

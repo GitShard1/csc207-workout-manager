@@ -41,15 +41,25 @@ public class LoadHomePresenter implements LoadHomeOutputBoundary {
         List<HomeState.RecentWorkoutRow> rows = new ArrayList<>();
         for (LoadHomeOutputData.RecentWorkout workout : outputData.getRecentWorkouts()) {
             rows.add(new HomeState.RecentWorkoutRow(workout.getDate().format(DATE), workout.getPlanName(),
-                    String.valueOf(workout.getExerciseCount()), kilograms(workout.getVolume())));
+                    String.valueOf(workout.getExerciseCount()), WorkoutFormat.totalWeight(workout.getVolume())));
         }
+
+        List<HomeState.PersonalRecordCard> records = new ArrayList<>();
+        for (LoadHomeOutputData.PersonalRecord record : outputData.getPersonalRecords()) {
+            // The date is when the new best was lifted, not the old one
+            String previous = record.getDate().format(DATE) + ", up from "
+                    + WorkoutFormat.kilograms(record.getPreviousBest());
+            records.add(new HomeState.PersonalRecordCard(record.getExerciseName(),
+                    WorkoutFormat.kilograms(record.getWeight()), previous));
+        }
+        String recordsTitle = "Personal records this month (" + outputData.getPersonalRecordCount() + ")";
 
         long workoutsChange = outputData.getWorkoutsThisMonth() - outputData.getWorkoutsLastMonth();
         long volumeChange = Math.round(outputData.getVolumeThisMonth()) - Math.round(outputData.getVolumeLastMonth());
         HomeState.Summary summary = new HomeState.Summary(true,
                 String.valueOf(outputData.getWorkoutsThisMonth()), changeText(workoutsChange, ""),
-                kilograms(outputData.getVolumeThisMonth()), changeText(volumeChange, " kg"),
-                rows);
+                WorkoutFormat.totalWeight(outputData.getVolumeThisMonth()), changeText(volumeChange, " kg"),
+                recordsTitle, records, rows);
 
         homeViewModel.setState(homeViewModel.getState().withSummary(summary));
     }
@@ -59,10 +69,6 @@ public class LoadHomePresenter implements LoadHomeOutputBoundary {
         publish.accept(() -> homeViewModel.setState(homeViewModel.getState().withError(errorMessage)));
     }
 
-    // Totals in whole kg (adding up decimals can leave .0000001s), written the same way as the workout screens
-    private static String kilograms(double kilograms) {
-        return WorkoutFormat.weight(Math.round(kilograms)) + " kg";
-    }
 
     /** "+2 from last month", "-1500 kg from last month" or "Same as last month". */
     private static String changeText(long change, String unit) {

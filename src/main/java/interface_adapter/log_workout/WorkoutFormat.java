@@ -16,6 +16,16 @@ public final class WorkoutFormat {
         return BigDecimal.valueOf(kg).stripTrailingZeros().toPlainString();
     }
 
+    /** One weight with its unit, keeping decimals ("62.5 kg"). */
+    public static String kilograms(double kg) {
+        return weight(kg) + " kg";
+    }
+
+    /** A total like a workout's volume, in whole kg ("4280 kg"), since adding up decimals can leave .0000001s. */
+    public static String totalWeight(double kg) {
+        return kilograms(Math.round(kg));
+    }
+
     public static String set(double kg, int reps) {
         return weight(kg) + " kg x " + reps;
     }

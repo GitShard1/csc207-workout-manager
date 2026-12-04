@@ -1,6 +1,5 @@
 package view;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -28,9 +27,6 @@ import java.util.Map;
  */
 abstract class AccountForm extends JPanel {
     private static final int COLUMNS = 34;
-    private static final Color BRAND = new Color(0x33603F);
-    private static final Color CARD_BORDER = new Color(0xD9DDD9);
-    private static final Color MUTED_TEXT = new Color(0x6B6F6B);
     private static final Color ERROR_TEXT = new Color(0xB3261E);
 
     private final GridBagConstraints row = new GridBagConstraints();
@@ -67,9 +63,9 @@ abstract class AccountForm extends JPanel {
         content.add(heading, row);
         if (card) {
             heading.setFont(heading.getFont().deriveFont(Font.BOLD, heading.getFont().getSize2D() + 14));
-            heading.setForeground(BRAND);
+            heading.setForeground(PageStyle.ACCENT);
             final JLabel under = new JLabel(subtitle);
-            under.setForeground(MUTED_TEXT);
+            under.setForeground(PageStyle.MUTED_TEXT);
             row.insets = new Insets(6, 0, 6, 0);
             content.add(under, row);
             row.insets = new Insets(0, 0, 0, 0);
@@ -138,7 +134,7 @@ abstract class AccountForm extends JPanel {
         content.add(submit, row);
         row.insets = new Insets(0, 0, 12, 0);
         final JSeparator divider = new JSeparator();
-        divider.setForeground(CARD_BORDER);
+        divider.setForeground(PageStyle.CARD_LINE);
         content.add(divider, row);
         row.insets = new Insets(0, 0, 0, 0);
 
@@ -147,7 +143,7 @@ abstract class AccountForm extends JPanel {
         final JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
         final JLabel prompt = new JLabel(navigatePrompt);
-        prompt.setForeground(MUTED_TEXT);
+        prompt.setForeground(PageStyle.MUTED_TEXT);
         footer.add(prompt, BorderLayout.WEST);
         footer.add(navigate, BorderLayout.EAST);
         content.add(footer, row);
@@ -183,10 +179,8 @@ abstract class AccountForm extends JPanel {
 
     // The card sits in the middle of the window, as wide as its fields, whatever the window's size
     private void buildCard() {
-        content.setOpaque(true);
-        content.setBackground(Color.WHITE);
-        content.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(CARD_BORDER),
-                BorderFactory.createEmptyBorder(24, 26, 22, 26)));
+        // Same white card as the Dashboard
+        PageStyle.makeCard(content, 24);
         final GridBagConstraints center = new GridBagConstraints();
         center.anchor = GridBagConstraints.CENTER;
         add(content, center);
@@ -200,7 +194,7 @@ abstract class AccountForm extends JPanel {
         button.setOpaque(true);
         button.setBorderPainted(false);
         button.setFocusPainted(false);
-        button.setBackground(BRAND);
+        button.setBackground(PageStyle.ACCENT);
         button.setForeground(Color.WHITE);
         button.setFont(button.getFont().deriveFont(Font.BOLD));
         button.setBorder(new EmptyBorder(7, 12, 7, 12));

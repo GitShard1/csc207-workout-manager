@@ -27,6 +27,8 @@ class LoadHomeInteractorTest {
     private static final User USER = new User(UUID.randomUUID(), "jirat", "Jirat");
     private static final Exercise SQUAT = new Exercise("0043", "Squat", null, BodyPart.UPPER_LEGS, "Quads",
             List.of(), "Barbell", null, List.of());
+    private static final Exercise BENCH = new Exercise("0025", "Bench press", null, BodyPart.CHEST, "Pectorals",
+            List.of(), "Barbell", null, List.of());
 
     private final FakeWorkoutHistory workoutHistory = new FakeWorkoutHistory();
     private final RecordingPresenter presenter = new RecordingPresenter();
@@ -102,6 +104,98 @@ class LoadHomeInteractorTest {
         assertEquals(7, presenter.output.getWorkoutsThisMonth());
     }
 
+    /** A workout with one set of each exercise at these weights. */
+    private static Workout lifts(LocalDate date, Exercise first, double firstWeight,
+                                 Exercise second, double secondWeight) {
+        return new Workout(UUID.randomUUID(), USER.getUserID(), UUID.randomUUID(), "Full body", date, List.of(
+                new LoggedExercise(first, List.of(new ExerciseSet(firstWeight, 5))),
+                new LoggedExercise(second, List.of(new ExerciseSet(secondWeight, 5)))));
+    }
+
+    @Test
+    void beatingAnEarlierBestIsARecordTest() {
+        workoutHistory.workouts = List.of(
+                workout(LocalDate.of(2026, 11, 20), 100, 5),
+                workout(LocalDate.of(2026, 11, 10), 90, 5),
+                workout(LocalDate.of(2026, 10, 15), 95, 5));
+
+        run();
+
+        // 100 kg this month beats October's 95 kg, and it's dated the day it was lifted
+        assertEquals(1, presenter.output.getPersonalRecordCount());
+        LoadHomeOutputData.PersonalRecord record = presenter.output.getPersonalRecords().get(0);
+        assertEquals("Squat", record.getExerciseName());
+        assertEquals(100, record.getWeight());
+        assertEquals(95, record.getPreviousBest());
+        assertEquals(LocalDate.of(2026, 11, 20), record.getDate());
+    }
+
+    @Test
+    void firstTimeAndMatchingTheOldBestArentRecordsTest() {
+        workoutHistory.workouts = List.of(
+                lifts(LocalDate.of(2026, 11, 20), SQUAT, 95, BENCH, 60),
+                workout(LocalDate.of(2026, 10, 15), 95, 5));
+
+        run();
+
+        // Bench was never done before this month, squat only matched October's 95 kg
+        assertEquals(0, presenter.output.getPersonalRecordCount());
+        assertTrue(presenter.output.getPersonalRecords().isEmpty());
+    }
+
+    @Test
+    void anExerciseWithNoSetsThisMonthIsSkippedTest() {
+        Workout noSets = new Workout(UUID.randomUUID(), USER.getUserID(), UUID.randomUUID(), "Leg day",
+                LocalDate.of(2026, 11, 20), List.of(new LoggedExercise(SQUAT, List.of())));
+        workoutHistory.workouts = List.of(noSets, workout(LocalDate.of(2026, 10, 15), 95, 5));
+
+        run();
+
+        // Squat was added this month but no set was done, so there's nothing to compare (used to crash)
+        assertEquals(0, presenter.output.getPersonalRecordCount());
+        assertNull(presenter.error);
+    }
+
+    @Test
+    void aTiedBestIsDatedTheFirstTimeItWasLiftedTest() {
+        workoutHistory.workouts = List.of(
+                workout(LocalDate.of(2026, 11, 25), 100, 5),
+                workout(LocalDate.of(2026, 11, 12), 100, 5),
+                workout(LocalDate.of(2026, 10, 15), 90, 5));
+
+        run();
+
+        // Squat shows up in two workouts this month but is one record
+        assertEquals(1, presenter.output.getPersonalRecordCount());
+        assertEquals(LocalDate.of(2026, 11, 12), presenter.output.getPersonalRecords().get(0).getDate());
+    }
+
+    @Test
+    void recordsAreNewestFirstAndOnlyTheNewestFourAreSentTest() {
+        Exercise[] exercises = new Exercise[5];
+        List<Workout> workouts = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            exercises[i] = new Exercise("ex" + i, "Exercise " + i, null, BodyPart.CHEST, null,
+                    List.of(), null, null, List.of());
+        }
+
+        // One record per exercise, on Nov 1 to Nov 5, each beating an October lift
+        for (int i = 4; i >= 0; i--) {
+            workouts.add(lifts(LocalDate.of(2026, 11, i + 1), exercises[i], 50, SQUAT, 0));
+        }
+        for (int i = 0; i < 5; i++) {
+            workouts.add(lifts(LocalDate.of(2026, 10, 1), exercises[i], 40, SQUAT, 0));
+        }
+        workoutHistory.workouts = workouts;
+
+        run();
+
+        assertEquals(5, presenter.output.getPersonalRecordCount());
+        assertEquals(4, presenter.output.getPersonalRecords().size());
+        assertEquals("Exercise 4", presenter.output.getPersonalRecords().get(0).getExerciseName());
+        assertEquals("Exercise 1", presenter.output.getPersonalRecords().get(3).getExerciseName());
+    }
+
     @Test
     void noWorkoutsIsStillASuccessTest() {
         run();
@@ -109,6 +203,7 @@ class LoadHomeInteractorTest {
         assertEquals(0, presenter.output.getWorkoutsThisMonth());
         assertEquals(0, presenter.output.getVolumeThisMonth());
         assertTrue(presenter.output.getRecentWorkouts().isEmpty());
+        assertEquals(0, presenter.output.getPersonalRecordCount());
         assertNull(presenter.error);
     }
 

@@ -5,21 +5,20 @@ import java.util.UUID;
 
 /**
  * The State information for the Workout History View.
- * The past workouts as the page shows them, the totals on top, whether they've loaded yet,
+ * The past workouts and best lifts as the page's tables show them, whether they've loaded yet,
  * plus an error if they couldn't be.
  */
 public class WorkoutHistoryState {
-
     private final List<WorkoutItem> workouts;
-    private final String totalWorkouts;
-    private final List<String> bestLifts;
+    private final String workoutsTitle;
+    private final List<BestLiftRow> bestLifts;
     private final boolean loaded;
     private final String error;
 
-    public WorkoutHistoryState(List<WorkoutItem> workouts, String totalWorkouts, List<String> bestLifts,
+    public WorkoutHistoryState(List<WorkoutItem> workouts, String workoutsTitle, List<BestLiftRow> bestLifts,
                                boolean loaded, String error) {
         this.workouts = List.copyOf(workouts);
-        this.totalWorkouts = totalWorkouts;
+        this.workoutsTitle = workoutsTitle;
         this.bestLifts = List.copyOf(bestLifts);
         this.loaded = loaded;
         this.error = error;
@@ -27,12 +26,12 @@ public class WorkoutHistoryState {
 
     /** Nothing loaded yet. */
     public static WorkoutHistoryState empty() {
-        return new WorkoutHistoryState(List.of(), "", List.of(), false, null);
+        return new WorkoutHistoryState(List.of(), "Workouts", List.of(), false, null);
     }
 
-    /** Same workouts and totals, with a new error on top. */
+    /** Same workouts and best lifts, with a new error on top. */
     public WorkoutHistoryState withError(String newError) {
-        return new WorkoutHistoryState(workouts, totalWorkouts, bestLifts, loaded, newError);
+        return new WorkoutHistoryState(workouts, workoutsTitle, bestLifts, loaded, newError);
     }
 
     /** Newest first. */
@@ -40,13 +39,13 @@ public class WorkoutHistoryState {
         return workouts;
     }
 
-    /** Like "12 workouts", empty before anything loaded. */
-    public String getTotalWorkouts() {
-        return totalWorkouts;
+    /** The workouts card's title with the total, like "Workouts (12)". */
+    public String getWorkoutsTitle() {
+        return workoutsTitle;
     }
 
-    /** One line per exercise, like "Squat: 100 kg", sorted by name. */
-    public List<String> getBestLifts() {
+    /** One row per exercise, sorted by name. */
+    public List<BestLiftRow> getBestLifts() {
         return bestLifts;
     }
 
@@ -59,18 +58,23 @@ public class WorkoutHistoryState {
         return error;
     }
 
-    /** One past workout: the list row (date + plan) and what opening it shows. */
+    /** One past workout: its row in the workouts table, and the exercises shown when it's picked. */
     public static class WorkoutItem {
         private final UUID workoutId;
         private final String date;
         private final String planName;
-        private final List<String> exerciseLines;
+        private final String exerciseCount;
+        private final String volume;
+        private final List<ExerciseRow> exercises;
 
-        public WorkoutItem(UUID workoutId, String date, String planName, List<String> exerciseLines) {
+        public WorkoutItem(UUID workoutId, String date, String planName, String exerciseCount, String volume,
+                           List<ExerciseRow> exercises) {
             this.workoutId = workoutId;
             this.date = date;
             this.planName = planName;
-            this.exerciseLines = List.copyOf(exerciseLines);
+            this.exerciseCount = exerciseCount;
+            this.volume = volume;
+            this.exercises = List.copyOf(exercises);
         }
 
         public UUID getWorkoutId() {
@@ -85,9 +89,25 @@ public class WorkoutHistoryState {
             return planName;
         }
 
-        /** One line per exercise, like "Squat: 100 kg x 5, 80 kg x 8". */
-        public List<String> getExerciseLines() {
-            return exerciseLines;
+        public String getExerciseCount() {
+            return exerciseCount;
         }
+
+        /** Like "4280 kg". */
+        public String getVolume() {
+            return volume;
+        }
+
+        public List<ExerciseRow> getExercises() {
+            return exercises;
+        }
+    }
+
+    /** One exercise in a picked workout: "Squat", "100 kg x 5, 80 kg x 8". */
+    public record ExerciseRow(String exercise, String sets) {
+    }
+
+    /** One best lift: "Squat", "100 kg". */
+    public record BestLiftRow(String exercise, String best) {
     }
 }

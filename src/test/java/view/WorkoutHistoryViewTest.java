@@ -17,8 +17,8 @@ import use_case.view_workout_history.ViewWorkoutHistoryInteractor;
 import use_case.view_workout_history.ViewWorkoutHistoryUserDataAccessInterface;
 import use_case.workout_common.WorkoutStorageUnavailableException;
 
-import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -69,9 +69,8 @@ class WorkoutHistoryViewTest {
                 List.of(new LoggedExercise(SQUAT, List.of(new ExerciseSet(weight, reps)))));
     }
 
-    @SuppressWarnings("unchecked")
-    private JList<String> list(String name) {
-        return find(history, JList.class, list -> name.equals(list.getName()));
+    private JTable table(String name) {
+        return find(history, JTable.class, table -> name.equals(table.getName()));
     }
 
     @Test
@@ -81,19 +80,23 @@ class WorkoutHistoryViewTest {
                 workout(LocalDate.of(2026, 11, 20), "Back day", 60, 8));
 
         onEdt(() -> viewManager.setState(WorkoutHistoryViewModel.VIEW_NAME));
-        await(() -> list("Workouts").getModel().getSize() == 2);
+        await(() -> table("Workouts").getRowCount() == 2);
 
         onEdt(() -> {
-            assertEquals("Nov 27, 2026 - Leg day", list("Workouts").getModel().getElementAt(0));
-            assertEquals(0, list("Sets").getModel().getSize());
+            assertEquals("Nov 27, 2026", table("Workouts").getValueAt(0, 0));
+            assertEquals("Leg day", table("Workouts").getValueAt(0, 1));
+            assertEquals("500 kg", table("Workouts").getValueAt(0, 3));
+            assertEquals(0, table("Sets").getRowCount());
 
-            // #9 step 6: totals on the side, 100 kg beats 60 kg as the best squat
-            assertEquals("2 workouts, best lifts:", label(history, "Total workouts").getText());
-            assertEquals("Squat: 100 kg", list("Best lifts").getModel().getElementAt(0));
+            // #9 step 6: the total in the title, 100 kg beats 60 kg as the best squat
+            assertEquals("Workouts (2)", label(history, "Total workouts").getText());
+            assertEquals("Squat", table("Best lifts").getValueAt(0, 0));
+            assertEquals("100 kg", table("Best lifts").getValueAt(0, 1));
 
-            list("Workouts").setSelectedIndex(1);
+            table("Workouts").setRowSelectionInterval(1, 1);
             assertEquals("Back day on Nov 20, 2026", label(history, "Picked workout").getText());
-            assertEquals("Squat: 60 kg x 8", list("Sets").getModel().getElementAt(0));
+            assertEquals("Squat", table("Sets").getValueAt(0, 0));
+            assertEquals("60 kg x 8", table("Sets").getValueAt(0, 1));
         });
     }
 
@@ -108,12 +111,12 @@ class WorkoutHistoryViewTest {
     void leavingClearsTheListSoTheNextAccountNeverSeesIt() throws Exception {
         workoutStore.workouts = List.of(workout(LocalDate.of(2026, 11, 27), "Leg day", 100, 5));
         onEdt(() -> viewManager.setState(WorkoutHistoryViewModel.VIEW_NAME));
-        await(() -> list("Workouts").getModel().getSize() == 1);
+        await(() -> table("Workouts").getRowCount() == 1);
 
         onEdt(() -> {
             viewManager.setState("Following");
-            assertEquals(0, list("Workouts").getModel().getSize());
-            assertEquals(0, list("Best lifts").getModel().getSize());
+            assertEquals(0, table("Workouts").getRowCount());
+            assertEquals(0, table("Best lifts").getRowCount());
         });
     }
 
@@ -135,12 +138,12 @@ class WorkoutHistoryViewTest {
         try {
             onEdt(() -> viewManager.setState(WorkoutHistoryViewModel.VIEW_NAME));
             assertTrue(workoutStore.loadStarted.await(5, TimeUnit.SECONDS), "The load should have started");
-            onEdt(() -> assertFalse(list("Workouts").isEnabled()));
+            onEdt(() -> assertFalse(table("Workouts").isEnabled()));
         } finally {
             releaseLoad.countDown();
         }
 
-        await(() -> list("Workouts").isEnabled() && list("Workouts").getModel().getSize() == 1);
+        await(() -> table("Workouts").isEnabled() && table("Workouts").getRowCount() == 1);
     }
 
     private static class FakeWorkoutStore implements ViewWorkoutHistoryUserDataAccessInterface {
