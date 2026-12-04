@@ -46,8 +46,9 @@ public class LoadHomePresenter implements LoadHomeOutputBoundary {
 
         List<HomeState.PersonalRecordCard> records = new ArrayList<>();
         for (LoadHomeOutputData.PersonalRecord record : outputData.getPersonalRecords()) {
-            String previous = "was " + WorkoutFormat.kilograms(record.getPreviousBest()) + ", "
-                    + record.getDate().format(DATE);
+            // The date is when the new best was lifted, not the old one
+            String previous = record.getDate().format(DATE) + ", up from "
+                    + WorkoutFormat.kilograms(record.getPreviousBest());
             records.add(new HomeState.PersonalRecordCard(record.getExerciseName(),
                     WorkoutFormat.kilograms(record.getWeight()), previous));
         }

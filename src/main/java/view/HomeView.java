@@ -175,7 +175,7 @@ public final class HomeView extends JPanel {
         return card;
     }
 
-    // "Squat" / "100 kg" / "was 95 kg, Nov 7", same shape as a stat card
+    // "Squat" / "100 kg" / "Nov 7, up from 95 kg", same shape as a stat card
     private static JPanel recordColumn(HomeState.PersonalRecordCard record) {
         final JPanel column = new JPanel();
         column.setOpaque(false);

@@ -29,7 +29,7 @@ public class WorkoutHistoryState {
         return new WorkoutHistoryState(List.of(), "Workouts", List.of(), false, null);
     }
 
-    /** Same workouts and totals, with a new error on top. */
+    /** Same workouts and best lifts, with a new error on top. */
     public WorkoutHistoryState withError(String newError) {
         return new WorkoutHistoryState(workouts, workoutsTitle, bestLifts, loaded, newError);
     }

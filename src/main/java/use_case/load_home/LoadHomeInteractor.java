@@ -130,12 +130,15 @@ public class LoadHomeInteractor implements LoadHomeInputBoundary {
                     continue;
                 }
 
-                Workout bestWorkout = workoutWithHeaviest(thisMonthsWorkouts, exerciseId);
-                double best = bestWorkout.getHeaviestWeight(exerciseId);
-                if (best > previousBest) {
-                    records.add(new LoadHomeOutputData.PersonalRecord(loggedExercise.getExercise().getName(),
-                            best, previousBest, bestWorkout.getDate()));
+                // No sets done this month is -1, so it never beats the old best (like bestLifts in history)
+                double best = heaviestIn(thisMonthsWorkouts, exerciseId);
+                if (best <= previousBest) {
+                    continue;
                 }
+
+                Workout bestWorkout = workoutWithHeaviest(thisMonthsWorkouts, exerciseId);
+                records.add(new LoadHomeOutputData.PersonalRecord(loggedExercise.getExercise().getName(),
+                        best, previousBest, bestWorkout.getDate()));
             }
         }
 
@@ -155,7 +158,7 @@ public class LoadHomeInteractor implements LoadHomeInputBoundary {
 
     /**
      * The workout where this exercise was heaviest. Workouts come newest first, so on a tie the older one wins,
-     * which is the day the weight was first lifted. Only called with an exercise that's in one of the workouts.
+     * which is the day the weight was first lifted. Only called when one of them has a set of this exercise.
      */
     private static Workout workoutWithHeaviest(List<Workout> workouts, String exerciseId) {
         Workout heaviestWorkout = null;

@@ -44,7 +44,7 @@ class LoadHomePresenterTest {
         assertEquals("Personal records this month (7)", summary.personalRecordsTitle());
 
         // A single lift keeps its decimals, unlike the rounded totals
-        assertEquals(List.of(new HomeState.PersonalRecordCard("Bench press", "65 kg", "was 62.5 kg, Nov 5")),
+        assertEquals(List.of(new HomeState.PersonalRecordCard("Bench press", "65 kg", "Nov 5, up from 62.5 kg")),
                 summary.personalRecords());
     }
 

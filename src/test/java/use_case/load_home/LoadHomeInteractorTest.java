@@ -144,6 +144,19 @@ class LoadHomeInteractorTest {
     }
 
     @Test
+    void anExerciseWithNoSetsThisMonthIsSkippedTest() {
+        Workout noSets = new Workout(UUID.randomUUID(), USER.getUserID(), UUID.randomUUID(), "Leg day",
+                LocalDate.of(2026, 11, 20), List.of(new LoggedExercise(SQUAT, List.of())));
+        workoutHistory.workouts = List.of(noSets, workout(LocalDate.of(2026, 10, 15), 95, 5));
+
+        run();
+
+        // Squat was added this month but no set was done, so there's nothing to compare (used to crash)
+        assertEquals(0, presenter.output.getPersonalRecordCount());
+        assertNull(presenter.error);
+    }
+
+    @Test
     void aTiedBestIsDatedTheFirstTimeItWasLiftedTest() {
         workoutHistory.workouts = List.of(
                 workout(LocalDate.of(2026, 11, 25), 100, 5),
