@@ -34,7 +34,7 @@ public final class SidebarPanel extends JPanel {
         // Line down the right edge splits the sidebar from the screen next to it
         setBorder(new CompoundBorder(new MatteBorder(0, 0, 0, 1, Color.LIGHT_GRAY), new EmptyBorder(16, 12, 16, 12)));
 
-        final JLabel title = new JLabel("Form");
+        final JLabel title = new JLabel("Workout Manager");
         title.setAlignmentX(CENTER_ALIGNMENT);
         add(title);
         add(Box.createVerticalStrut(12));
