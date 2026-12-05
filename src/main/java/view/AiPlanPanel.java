@@ -3,7 +3,6 @@ package view;
 import interface_adapter.build_ai_plan.BuildAiPlanController;
 import interface_adapter.build_ai_plan.BuildAiPlanState;
 import interface_adapter.build_ai_plan.BuildAiPlanViewModel;
-import use_case.build_ai_plan.AiPlanLimits;
 
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -129,7 +128,8 @@ final class AiPlanPanel extends JPanel {
 
     private void showLength() {
         final String text = goals.getText().strip();
-        length.setText(text.codePointCount(0, text.length()) + " / " + AiPlanLimits.MAX_GOALS_LENGTH + " characters");
+        length.setText(text.codePointCount(0, text.length()) + " / " + BuildAiPlanViewModel.MAX_GOALS_LENGTH
+                + " characters");
     }
 
     private static String wrapped(String text) {
