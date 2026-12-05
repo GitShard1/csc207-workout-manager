@@ -26,6 +26,25 @@ Tests never call the real WorkoutX API: they use the fakes and saved responses l
 - **Behaviour:** records every `HttpRequest` it receives and answers with a status code and body the test chooses (usually a saved response below), or throws `IOException` / `InterruptedException` to act like no network or a cancelled thread.
 - **Use it to test:** the URL and header `WorkoutXExerciseSearch` sends, how each HTTP status is handled, and that `findById` sends no request. No real request is ever sent.
 
+### Fake `Transport` (a lambda in `WorkoutXExerciseMediaTest`)
+- **Stands in for:** `WorkoutXExerciseMedia.Transport`, the one place that downloads exercise GIFs.
+- **Behaviour:** records every `HttpRequest` and answers with a chosen status code and a few hand-written bytes (`GIF8` header bytes, not a real picture), or throws `IOException` to act like no network.
+- **Use it to test:** the GIF URL and key header, that every non-200 answer and malformed ID becomes `ExerciseMediaUnavailableException`, and that a malformed ID sends no request.
+
+### Media lambdas (in `ShowExerciseMediaInteractorTest`, `CachingExerciseMediaTest`, `ExerciseLibraryViewTest`)
+- **Stand in for:** `ExerciseMediaDataAccessInterface`.
+- **Behaviour:** return fixed bytes or throw `ExerciseMediaUnavailableException`; some record the IDs they were asked for. `ExerciseLibraryViewTest` builds a real 4x4 GIF with `ImageIO`, so the page can show it.
+- **Use it to test:** the use case's success and missing-picture paths, that the cache asks once per exercise and never remembers a failure, and what the page's picture box shows.
+
+### `FakePlans` and `RecordingPresenter` (nested in `AddExerciseToPlanInteractorTest`)
+- **Stand in for:** `AddExerciseToPlanDataAccessInterface` (plan storage) and `AddExerciseToPlanOutputBoundary`.
+- **Behaviour:** plans live in a map; `failReads` / `failWrites` make `getById` / `update` throw `PlanStorageUnavailableException`. Saved plans are kept in `saved`, so a test can check nothing was written.
+- **Use it to test:** that an exercise joins the end of a plan at 3 x 10, and every reason it's refused (duplicate, another user's or a starter plan, unknown exercise, signed out, storage down).
+
+### Plan list and Add lambdas (in `ExerciseLibraryViewTest`)
+- **Stand in for:** `ListPlansInputBoundary` (answers with a fixed "Push Day" plan, or none) and `AddExerciseToPlanInputBoundary` (records each request and reports success).
+- **Use it to test:** the page's Add to plan row: the dropdown, when Add is enabled, the message after adding, and the message when the user has no plans.
+
 ## Saved API responses
 
 See [`resources/workoutx/README.md`](resources/workoutx/README.md): real WorkoutX responses for testing the JSON parsing and error handling.

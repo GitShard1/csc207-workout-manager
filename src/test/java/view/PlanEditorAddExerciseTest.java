@@ -18,7 +18,6 @@ import use_case.search_exercises.SearchExercisesInteractor;
 
 import javax.swing.JPanel;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
 import javax.swing.table.TableModel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -79,8 +78,7 @@ class PlanEditorAddExerciseTest {
         onEdt(() -> {
             assertFalse(button(dialog, "Add to plan").isEnabled());
             results().setRowSelectionInterval(0, 0);
-            assertTrue(find(dialog, JTextArea.class,
-                    area -> "Exercise details".equals(area.getName())).getText().contains("Main muscle: Pectorals"));
+            assertEquals("Primary: Pectorals", label(dialog, "Primary muscle").getText());
             button(dialog, "Add to plan").doClick(0);
             assertEquals("Added Barbell Bench Press.", label(dialog, "Add exercise status").getText());
             button(dialog, "Done").doClick(0);

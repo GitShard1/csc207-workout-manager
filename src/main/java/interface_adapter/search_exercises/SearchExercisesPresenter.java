@@ -5,6 +5,7 @@ import use_case.search_exercises.SearchExercisesOutputData;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -79,6 +80,14 @@ public class SearchExercisesPresenter implements SearchExercisesOutputBoundary {
     private static SearchExercisesState.ExerciseRow toRow(SearchExercisesOutputData.ExerciseResult result) {
         return new SearchExercisesState.ExerciseRow(result.exerciseID(), result.name(),
                 BodyPartLabels.toLabel(result.bodyPart()), result.target(), result.secondaryMuscles(),
-                result.equipment(), result.mechanic(), result.instructions());
+                result.equipment(), capitalize(result.mechanic()), result.instructions());
+    }
+
+    // WorkoutX sends "compound"; the Type column shows "Compound"
+    private static String capitalize(String text) {
+        if (text == null || text.isBlank()) {
+            return text;
+        }
+        return text.substring(0, 1).toUpperCase(Locale.ROOT) + text.substring(1);
     }
 }

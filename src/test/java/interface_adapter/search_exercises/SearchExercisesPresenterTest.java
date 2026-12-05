@@ -28,6 +28,7 @@ class SearchExercisesPresenterTest {
         assertEquals("Chest", rows.get(0).getBodyPart());
         assertEquals("Upper Legs", rows.get(1).getBodyPart());
         assertEquals(List.of("Triceps"), rows.get(0).getSecondaryMuscles());
+        assertEquals("Compound", rows.get(0).getMechanic());
         assertEquals(List.of("Step one", "Step two"), rows.get(0).getInstructions());
         assertNull(viewModel.getState().getError());
     }
