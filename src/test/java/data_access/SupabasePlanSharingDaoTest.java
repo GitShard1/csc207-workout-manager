@@ -158,7 +158,7 @@ final class SupabasePlanSharingDaoTest {
     }
 
     private void signIn(User user, String token) {
-        session.start(new AuthSession(user.getUserID(), token), user);
+        session.start(new AuthSession(user.getUserID(), token, "refresh-token"), user);
     }
 
     private JsonObject expectCall(String rpc, String token) throws InterruptedException {

@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RegisterInteractorTest {
     private static final UUID ID = UUID.randomUUID();
-    private static final AuthSession SESSION = new AuthSession(ID, "token");
+    private static final AuthSession SESSION = new AuthSession(ID, "token", "refresh-token");
     private static final RegisterInputData VALID =
             new RegisterInputData("person@example.com", "new_user", "New User", "abcdefgh", "abcdefgh");
 

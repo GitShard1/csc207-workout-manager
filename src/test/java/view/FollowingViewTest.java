@@ -12,6 +12,7 @@ import interface_adapter.home.HomeViewModel;
 import interface_adapter.home.LoadHomeController;
 import interface_adapter.login.LogInViewModel;
 import interface_adapter.logout.LogOutController;
+import interface_adapter.logout.LogOutPresenter;
 import interface_adapter.settings.ChangePasswordController;
 import interface_adapter.settings.SettingsViewModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import use_case.following.FollowingAccountSummary;
 import use_case.following.FollowingRequestFailed;
 import use_case.following.FollowingSummaryDataAccessInterface;
 import use_case.following.LoadFollowingInteractor;
+import use_case.logout.LogOutInteractor;
 import use_case.unfollow_account.UnfollowAccountDataAccessInterface;
 import use_case.unfollow_account.UnfollowAccountInteractor;
 
@@ -75,10 +77,10 @@ class FollowingViewTest {
     void buildViews() throws Exception {
         onEdt(() -> {
             final HomeViewModel homeModel = new HomeViewModel();
-            final LogOutController logOut = new LogOutController(() -> {
+            final LogOutController logOut = new LogOutController(new LogOutInteractor(() -> {
                 currentUser.set(null);
-                viewManager.setState(LogInViewModel.VIEW_NAME);
-            });
+                return Optional.empty();
+            }, session -> { }, new LogOutPresenter(viewManager, new LogInViewModel(), homeModel)));
             home = new HomeView(homeModel, new LoadHomeController(() -> { }), viewManager,
                     new PageResponses(() -> 0L, (generation, request) -> request.run()));
             settings = new SettingsView(new SettingsViewModel(), new ChangePasswordController(request -> { }), logOut);

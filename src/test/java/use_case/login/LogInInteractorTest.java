@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class LogInInteractorTest {
     private static final UUID ID = UUID.randomUUID();
-    private static final AuthSession SESSION = new AuthSession(ID, "token");
+    private static final AuthSession SESSION = new AuthSession(ID, "token", "refresh-token");
     private static final LogInInputData VALID = new LogInInputData("  Person@example.com  ", " p ");
 
     private final FakeAccounts accounts = new FakeAccounts();

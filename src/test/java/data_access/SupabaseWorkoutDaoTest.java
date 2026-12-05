@@ -51,7 +51,7 @@ final class SupabaseWorkoutDaoTest {
     void setUp() throws IOException {
         server = new LoopbackSupabase();
         dao = new SupabaseWorkoutDao(server.client(Duration.ofSeconds(3)), sessions);
-        sessions.start(new AuthSession(OWNER_ID, "owner.token"), OWNER);
+        sessions.start(new AuthSession(OWNER_ID, "owner.token", "refresh-token"), OWNER);
     }
 
     @AfterEach

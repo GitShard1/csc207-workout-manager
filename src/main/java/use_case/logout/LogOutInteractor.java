@@ -26,4 +26,11 @@ public final class LogOutInteractor implements LogOutInputBoundary {
         presenter.prepareSuccessView();
         ended.ifPresent(auth::revoke);
     }
+
+    /** The account service already rejected the session, so there is nothing to revoke. */
+    @Override
+    public void endExpiredSession() {
+        sessions.endCurrentSession();
+        presenter.prepareSessionExpiredView();
+    }
 }

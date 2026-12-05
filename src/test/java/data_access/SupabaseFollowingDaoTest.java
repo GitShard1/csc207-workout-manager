@@ -57,7 +57,7 @@ final class SupabaseFollowingDaoTest {
         server = new LoopbackSupabase();
         client = server.client(Duration.ofSeconds(3));
         dao = new SupabaseFollowingDao(client, sessions);
-        sessions.start(new AuthSession(OWNER_ID, "owner.token"), OWNER);
+        sessions.start(new AuthSession(OWNER_ID, "owner.token", "refresh-token"), OWNER);
     }
 
     @AfterEach
@@ -155,7 +155,7 @@ final class SupabaseFollowingDaoTest {
         assertRequest("POST", LIST_PATH, "owner.token", LIST_BODY);
 
         sessions.endCurrentSession();
-        sessions.start(new AuthSession(TARGET_ID, "target.token"), TARGET);
+        sessions.start(new AuthSession(TARGET_ID, "target.token", "refresh-token"), TARGET);
         assertThrows(FollowingRequestFailed.class, () -> dao.list(OWNER_ID));
         assertThrows(FollowingRequestFailed.class, () -> dao.findByUsername(OWNER_ID, "target"));
         assertThrows(FollowingRequestFailed.class, () -> dao.save(BOOKMARK));
@@ -224,7 +224,7 @@ final class SupabaseFollowingDaoTest {
                 new SupabaseAuthDataAccessObject(client), sessions);
         server.enqueue(200, "{\"email\":\"owner@example.test\"}");
         server.enqueue(200, """
-                {"access_token":"fresh.token","user":{"id":"%s"}}
+                {"access_token":"fresh.token","refresh_token":"fresh.refresh","user":{"id":"%s"}}
                 """.formatted(OWNER_ID));
         server.enqueue(200, "{}");
         server.enqueue(200, TARGET_SUMMARY);
@@ -245,7 +245,7 @@ final class SupabaseFollowingDaoTest {
                 new SupabaseAuthDataAccessObject(client), sessions);
         server.enqueue(200, "{\"email\":\"owner@example.test\"}");
         server.enqueue(200, """
-                {"access_token":"fresh.token","user":{"id":"%s"}}
+                {"access_token":"fresh.token","refresh_token":"fresh.refresh","user":{"id":"%s"}}
                 """.formatted(OWNER_ID));
         server.enqueue(200, "{}");
         server.enqueue(204, "");
