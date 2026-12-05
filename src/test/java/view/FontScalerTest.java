@@ -3,9 +3,11 @@ package view;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.CellRendererPane;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.plaf.basic.BasicComboPopup;
 import java.awt.Dimension;
 import java.awt.Font;
 
@@ -23,6 +25,17 @@ class FontScalerTest {
         assertEquals(1.25, FontScaler.scaleFor(BASE, new Dimension(1270, 760)), 1e-9);
         assertEquals(FontScaler.MAX_SCALE, FontScaler.scaleFor(BASE, new Dimension(4000, 3000)), 1e-9);
         assertEquals(1.0, FontScaler.scaleFor(BASE, new Dimension(800, 500)), 1e-9);
+    }
+
+    @Test
+    void dropdownListsKeepTheDropdownsFont() {
+        final JComboBox<Object> combo = new JComboBox<>(new Object[] {"Any"});
+        final BasicComboPopup popup = new BasicComboPopup(combo);
+        final float listSize = popup.getList().getFont().getSize2D();
+
+        FontScaler.scaleTree(popup, 1.5);
+
+        assertEquals(listSize, popup.getList().getFont().getSize2D(), 0.01);
     }
 
     @Test

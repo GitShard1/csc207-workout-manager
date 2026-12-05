@@ -21,7 +21,7 @@ class ShowExerciseMediaInteractorTest {
         new ShowExerciseMediaInteractor(id -> {
             fetched.add(id);
             return GIF;
-        }, presenter).execute("0025");
+        }, presenter).execute(new ShowExerciseMediaInputData("0025"));
 
         assertEquals(List.of("0025"), fetched);
         assertEquals("0025", presenter.output.exerciseId());
@@ -33,7 +33,7 @@ class ShowExerciseMediaInteractorTest {
     void unavailableAnimationGivesAMessageForThatExercise() {
         new ShowExerciseMediaInteractor(id -> {
             throw new ExerciseMediaUnavailableException("offline", null);
-        }, presenter).execute("0025");
+        }, presenter).execute(new ShowExerciseMediaInputData("0025"));
 
         assertEquals("0025", presenter.errorFor);
         assertEquals(ShowExerciseMediaInteractor.UNAVAILABLE_MESSAGE, presenter.error);
@@ -47,7 +47,7 @@ class ShowExerciseMediaInteractorTest {
             return GIF;
         }, presenter);
 
-        interactor.execute(" ");
+        interactor.execute(new ShowExerciseMediaInputData(" "));
 
         assertTrue(fetched.isEmpty());
         assertEquals(ShowExerciseMediaInteractor.NO_EXERCISE_MESSAGE, presenter.error);

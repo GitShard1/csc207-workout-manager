@@ -6,7 +6,7 @@ public interface ShowExerciseMediaInputBoundary {
     /**
      * Fetches the exercise's animation and reports it, or why it's missing, to the presenter.
      *
-     * @param exerciseId the picked exercise's ID
+     * @param inputData which exercise
      */
-    void execute(String exerciseId);
+    void execute(ShowExerciseMediaInputData inputData);
 }

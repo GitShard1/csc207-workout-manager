@@ -27,10 +27,11 @@ public class ShowExerciseMediaInteractor implements ShowExerciseMediaInputBounda
      * Reports the animation, or a message when the ID is blank or the animation can't be fetched. Never throws for
      * a missing animation: the rest of the exercise's details still show.
      *
-     * @param exerciseId the picked exercise's ID
+     * @param inputData which exercise
      */
     @Override
-    public void execute(String exerciseId) {
+    public void execute(ShowExerciseMediaInputData inputData) {
+        final String exerciseId = inputData.exerciseId();
         if (exerciseId == null || exerciseId.isBlank()) {
             presenter.prepareFailView(exerciseId, NO_EXERCISE_MESSAGE);
             return;

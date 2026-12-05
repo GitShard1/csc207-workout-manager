@@ -3,6 +3,8 @@ package view;
 import javax.swing.CellRendererPane;
 import javax.swing.JComponent;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.ComboPopup;
 import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Container;
@@ -51,8 +53,9 @@ public final class FontScaler {
         });
         // Dialogs and components added later start at the current scale
         Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
+            final Container parent = ((ContainerEvent) event).getContainer();
             if (event.getID() == ContainerEvent.COMPONENT_ADDED && scaler.scale != 1
-                    && !(((ContainerEvent) event).getContainer() instanceof CellRendererPane)) {
+                    && !(parent instanceof CellRendererPane) && !insideComboPopup(parent)) {
                 scaler.apply(((ContainerEvent) event).getChild());
             }
         }, AWTEvent.CONTAINER_EVENT_MASK);
@@ -76,10 +79,24 @@ public final class FontScaler {
         final double next = scaleFor(baseSize, window.getSize());
         if (next != scale) {
             scale = next;
-            apply(window);
-            window.validate();
-            window.repaint();
+            applyWithDialogs(window);
         }
+    }
+
+    // Dialogs built once and reused (like the plan editor's Add exercise) belong to the main window
+    private void applyWithDialogs(Window window) {
+        apply(window);
+        window.validate();
+        window.repaint();
+        for (Window owned : window.getOwnedWindows()) {
+            applyWithDialogs(owned);
+        }
+    }
+
+    // A dropdown's list copies the dropdown's already scaled font when it opens
+    private static boolean insideComboPopup(Component component) {
+        return component instanceof ComboPopup
+                || SwingUtilities.getAncestorOfClass(ComboPopup.class, component) != null;
     }
 
     /** Scales one component and everything inside it. */
@@ -88,9 +105,9 @@ public final class FontScaler {
     }
 
     static void scaleTree(Component component, double scale) {
-        // Cell renderers take their font from their table, list or dropdown each time they paint; scaling them too
+        // Cell renderers and dropdown lists take their font from their table, list or dropdown; scaling them too
         // would scale their text twice
-        if (component instanceof CellRendererPane) {
+        if (component instanceof CellRendererPane || component instanceof ComboPopup) {
             return;
         }
         if (component instanceof JComponent swing) {

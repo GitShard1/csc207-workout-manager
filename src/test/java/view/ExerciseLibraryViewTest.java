@@ -73,7 +73,7 @@ class ExerciseLibraryViewTest {
             assertEquals("Crunch", results().getValueAt(0, 0));
             assertEquals("Isolation", results().getValueAt(0, 3));
             results().setRowSelectionInterval(0, 0);
-            assertEquals("Crunch", label(page, "Exercise name").getText());
+            assertEquals("Crunch", title().getText());
             assertEquals("Waist · Body Weight · Isolation", label(page, "Exercise summary").getText());
             // The built-in library has no steps
             assertEquals(ExerciseSearchPanel.NO_STEPS, details().getText());
@@ -84,7 +84,7 @@ class ExerciseLibraryViewTest {
             navigation.setState(HomeViewModel.VIEW_NAME);
             assertEquals(0, results().getRowCount());
             assertEquals("", details().getText());
-            assertEquals(ExerciseSearchPanel.NOTHING_PICKED, label(page, "Exercise name").getText());
+            assertEquals(ExerciseSearchPanel.NOTHING_PICKED, title().getText());
             assertNull(picture().getIcon());
             assertEquals(ExerciseLibraryView.NO_PICTURE_YET, picture().getText());
         });
@@ -101,7 +101,7 @@ class ExerciseLibraryViewTest {
         await(() -> "No picture for this exercise.".equals(picture().getText()));
         onEdt(() -> {
             assertNull(picture().getIcon());
-            assertEquals("Crunch", label(page, "Exercise name").getText());
+            assertEquals("Crunch", title().getText());
         });
     }
 
@@ -189,7 +189,7 @@ class ExerciseLibraryViewTest {
     @SuppressWarnings("unchecked")
     private JComboBox<String> combo(String labelText) {
         return (JComboBox<String>) find(page, JLabel.class,
-                label -> labelText.equals(label.getText())).getLabelFor();
+                label -> labelText.equals(label.getText()) && label.getLabelFor() != null).getLabelFor();
     }
 
     private JTable results() {
@@ -203,6 +203,10 @@ class ExerciseLibraryViewTest {
     @SuppressWarnings("unchecked")
     private JComboBox<String> planBox() {
         return find(page, JComboBox.class, box -> "Plan to add to".equals(box.getName()));
+    }
+
+    private JTextArea title() {
+        return find(page, JTextArea.class, area -> "Exercise name".equals(area.getName()));
     }
 
     private JLabel picture() {

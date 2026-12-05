@@ -55,7 +55,7 @@ public final class ExerciseLibraryView extends JPanel {
     private static final int MAX_PICTURE_SIZE = 360;
     private static final int PICTURE_MARGIN = 10;
     // At most this share of the details card's height, so the steps keep room
-    private static final double PICTURE_HEIGHT_SHARE = 0.45;
+    private static final double PICTURE_HEIGHT_SHARE = 0.35;
 
     private final ExerciseSearchPanel search;
     private final PageCalls calls;

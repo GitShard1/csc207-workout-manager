@@ -62,7 +62,7 @@ final class ExerciseSearchPanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private final JLabel resultsHeading = new JLabel();
     private final DefaultTableModel resultsModel = new DefaultTableModel(
-            new String[] {"Name", "Muscle", "Equipment", "Type"}, 0) {
+            new String[] {"Name", "Body part", "Equipment", "Type"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -71,7 +71,8 @@ final class ExerciseSearchPanel extends JPanel {
     private final JTable resultsTable = new JTable(resultsModel);
 
     private final JPanel detailsCard = new JPanel(new BorderLayout(0, 10));
-    private final JLabel detailsTitle = new JLabel(NOTHING_PICKED);
+    // A text area so long names wrap instead of being cut off
+    private final JTextArea detailsTitle = new JTextArea(NOTHING_PICKED);
     private final JLabel detailsSummary = new JLabel(" ");
     private final JLabel primaryMuscle = new JLabel(" ");
     private final JLabel secondaryMuscles = new JLabel(" ");
@@ -196,7 +197,13 @@ final class ExerciseSearchPanel extends JPanel {
         lines.setOpaque(false);
         lines.setLayout(new BoxLayout(lines, BoxLayout.PAGE_AXIS));
         detailsTitle.setName("Exercise name");
-        detailsTitle.setFont(detailsTitle.getFont().deriveFont(Font.BOLD, detailsTitle.getFont().getSize2D() + 5));
+        detailsTitle.setFont(primaryMuscle.getFont().deriveFont(Font.BOLD, primaryMuscle.getFont().getSize2D() + 5));
+        detailsTitle.setEditable(false);
+        detailsTitle.setFocusable(false);
+        detailsTitle.setOpaque(false);
+        detailsTitle.setBorder(null);
+        detailsTitle.setLineWrap(true);
+        detailsTitle.setWrapStyleWord(true);
         detailsSummary.setName("Exercise summary");
         detailsSummary.setForeground(MUTED_TEXT);
         primaryMuscle.setName("Primary muscle");
@@ -217,7 +224,7 @@ final class ExerciseSearchPanel extends JPanel {
         details.setLineWrap(true);
         details.setWrapStyleWord(true);
         // Text areas default to a monospaced font; the steps read better in the page's font
-        details.setFont(detailsTitle.getFont().deriveFont(Font.PLAIN, primaryMuscle.getFont().getSize2D()));
+        details.setFont(primaryMuscle.getFont());
         details.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         text.add(new JScrollPane(details), BorderLayout.CENTER);
 
