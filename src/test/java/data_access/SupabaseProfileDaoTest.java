@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class SupabaseProfileDaoTest {
     private static final UUID ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final UUID OTHER_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
-    private static final AuthSession SESSION = new AuthSession(ID, "first.user.token");
+    private static final AuthSession SESSION = new AuthSession(ID, "first.user.token", "refresh-token");
 
     private LoopbackSupabase server;
     private SupabaseProfileDao profiles;

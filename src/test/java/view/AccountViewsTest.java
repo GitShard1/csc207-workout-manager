@@ -19,11 +19,13 @@ import org.junit.jupiter.api.Test;
 import use_case.account.AccountProfile;
 import use_case.login.LogInFailure;
 import use_case.login.LogInOutputData;
+import use_case.logout.LogOutInteractor;
 import use_case.register.RegisterFailure;
 
 import javax.swing.JTextArea;
 import javax.swing.JToggleButton;
 import java.awt.Container;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -178,7 +180,7 @@ class AccountViewsTest {
             final ChangePasswordPresenter presenter = new ChangePasswordPresenter(settingsModel);
             settings = new SettingsView(settingsModel, new ChangePasswordController(
                     request -> presenter.prepareFailView("Incorrect current password.")),
-                    new LogOutController(logOutPresenter::prepareSuccessView));
+                    new LogOutController(new LogOutInteractor(Optional::empty, session -> { }, logOutPresenter)));
             views.addSignedInView(SettingsViewModel.VIEW_NAME, SettingsViewModel.TITLE, settings);
         });
     }

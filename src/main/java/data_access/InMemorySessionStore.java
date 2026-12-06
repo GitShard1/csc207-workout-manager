@@ -16,6 +16,7 @@ import java.util.UUID;
 public final class InMemorySessionStore
         implements StartSessionDataAccessInterface, LogOutSessionDataAccessInterface, CurrentUserDataAccessInterface {
     private AuthSession session;
+    private String replacedAccessToken;
     private User user;
     private long generation;
     private final ThreadLocal<Long> requestGeneration = new ThreadLocal<>();
@@ -26,6 +27,7 @@ public final class InMemorySessionStore
             throw new IllegalArgumentException("The profile does not belong to this session.");
         }
         session = newSession;
+        replacedAccessToken = null;
         user = newUser;
         generation++;
     }
@@ -34,9 +36,35 @@ public final class InMemorySessionStore
     public synchronized Optional<AuthSession> endCurrentSession() {
         final Optional<AuthSession> ended = Optional.ofNullable(session);
         session = null;
+        replacedAccessToken = null;
         user = null;
         generation++;
         return ended;
+    }
+
+    /** The signed-in session, unless this request belongs to an earlier sign-in. */
+    synchronized Optional<AuthSession> currentSession() {
+        return isCurrentRequest() ? Optional.ofNullable(session) : Optional.empty();
+    }
+
+    /**
+     * Swaps in new tokens for the same sign-in, so pages keep their results and the user stays signed in.
+     * Does nothing if {@code expired} is no longer the current session.
+     *
+     * @return whether the tokens were swapped
+     */
+    synchronized boolean renew(AuthSession expired, AuthSession renewed) {
+        if (!expired.equals(session) || !renewed.userId().equals(expired.userId())) {
+            return false;
+        }
+        session = renewed;
+        replacedAccessToken = expired.accessToken();
+        return true;
+    }
+
+    /** The current access token, if it is the one that replaced {@code expiredToken}. */
+    synchronized Optional<String> tokenReplacing(String expiredToken) {
+        return expiredToken.equals(replacedAccessToken) ? accessToken() : Optional.empty();
     }
 
     @Override

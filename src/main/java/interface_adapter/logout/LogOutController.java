@@ -12,4 +12,8 @@ public final class LogOutController {
     public void logOut() {
         input.execute();
     }
+
+    public void sessionExpired() {
+        input.endExpiredSession();
+    }
 }

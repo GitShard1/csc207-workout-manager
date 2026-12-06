@@ -111,6 +111,31 @@ public final class SupabaseAuthDataAccessObject
         };
     }
 
+    /**
+     * Trades a refresh token for a new session. Supabase rotates refresh tokens, so each one works only once and
+     * the session it returns carries the next one.
+     */
+    Refresh refresh(String refreshToken) {
+        final JsonObject body = new JsonObject();
+        body.addProperty("refresh_token", refreshToken);
+        final HttpResponse<String> response;
+        try {
+            response = client.post("/auth/v1/token?grant_type=refresh_token", body, null);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+            return RefreshFailure.UNREACHABLE;
+        } catch (IOException ignored) {
+            return RefreshFailure.UNREACHABLE;
+        }
+
+        final int status = response.statusCode();
+        if (status == 200 && readSession(object(parse(response.body()))) instanceof Issued(AuthSession session)) {
+            return new Refreshed(session);
+        }
+        // Auth answers 400 or 401 when the refresh token is revoked, used up or unknown
+        return status == 400 || status == 401 ? RefreshFailure.REJECTED : RefreshFailure.UNREACHABLE;
+    }
+
     @Override
     public void revoke(AuthSession session) {
         try {
@@ -148,7 +173,23 @@ public final class SupabaseAuthDataAccessObject
         if (token == null || token.isBlank()) {
             return userId != null || id(reply) != null ? NoSession.USER_WITHOUT_SESSION : NoSession.MALFORMED;
         }
-        return userId == null ? NoSession.MALFORMED : new Issued(new AuthSession(userId, token));
+        final String refreshToken = string(reply, "refresh_token");
+        if (userId == null || refreshToken == null || refreshToken.isBlank()) {
+            return NoSession.MALFORMED;
+        }
+        return new Issued(new AuthSession(userId, token, refreshToken));
+    }
+
+    /** What {@link #refresh} got: a new session, or why there isn't one. */
+    sealed interface Refresh permits Refreshed, RefreshFailure { }
+
+    record Refreshed(AuthSession session) implements Refresh { }
+
+    enum RefreshFailure implements Refresh {
+        /** Auth refused the refresh token, so the user has to log in again. */
+        REJECTED,
+        /** Auth couldn't be reached or answered oddly; the session may still be good. */
+        UNREACHABLE
     }
 
     private sealed interface SessionReply permits Issued, NoSession { }

@@ -12,13 +12,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LogOutInteractorTest {
     private final List<String> events = new ArrayList<>();
-    private final LogOutOutputBoundary presenter = () -> events.add("present signed out");
+    private final LogOutOutputBoundary presenter = new LogOutOutputBoundary() {
+        @Override
+        public void prepareSuccessView() {
+            events.add("present signed out");
+        }
+
+        @Override
+        public void prepareSessionExpiredView() {
+            events.add("present session expired");
+        }
+    };
     private final SessionRevocationDataAccessInterface revocation =
             session -> events.add("revoke " + session.accessToken());
 
     @Test
     void signsOutLocallyBeforeRevokingTheEndedSession() {
-        final AuthSession session = new AuthSession(UUID.randomUUID(), "token");
+        final AuthSession session = new AuthSession(UUID.randomUUID(), "token", "refresh-token");
         final LogOutSessionDataAccessInterface sessions = () -> {
             events.add("end local session");
             return Optional.of(session);
@@ -34,5 +44,18 @@ class LogOutInteractorTest {
         new LogOutInteractor(Optional::empty, revocation, presenter).execute();
 
         assertEquals(List.of("present signed out"), events);
+    }
+
+    @Test
+    void expiredSessionEndsLocallyWithoutRevoking() {
+        final AuthSession session = new AuthSession(UUID.randomUUID(), "token", "refresh-token");
+        final LogOutSessionDataAccessInterface sessions = () -> {
+            events.add("end local session");
+            return Optional.of(session);
+        };
+
+        new LogOutInteractor(sessions, revocation, presenter).endExpiredSession();
+
+        assertEquals(List.of("end local session", "present session expired"), events);
     }
 }

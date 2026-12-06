@@ -24,6 +24,7 @@ final class SupabaseAuthDataAccessObjectTest {
     private static final String PASSWORD = " test\"password ";
     private static final UUID ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final String TOKEN = "first.user.token";
+    private static final String REFRESH_TOKEN = "first.user.refresh";
 
     private LoopbackSupabase server;
     private SupabaseAuthDataAccessObject auth;
@@ -43,7 +44,7 @@ final class SupabaseAuthDataAccessObjectTest {
     void signUpSendsCredentialsAndProfileMetadataAndReturnsTheSession() throws InterruptedException {
         server.enqueue(200, session(ID, TOKEN));
 
-        assertEquals(new SignUpDataAccessInterface.SignedUp(new AuthSession(ID, TOKEN)), signUp());
+        assertEquals(new SignUpDataAccessInterface.SignedUp(new AuthSession(ID, TOKEN, REFRESH_TOKEN)), signUp());
 
         final var call = server.takeCall();
         assertCall(call, "POST", "/auth/v1/signup", null);
@@ -58,7 +59,8 @@ final class SupabaseAuthDataAccessObjectTest {
     void signInReturnsTheSession() throws InterruptedException {
         server.enqueue(200, session(ID, TOKEN));
 
-        assertEquals(new SignInDataAccessInterface.SignedIn(new AuthSession(ID, TOKEN)), auth.signIn(EMAIL, PASSWORD));
+        assertEquals(new SignInDataAccessInterface.SignedIn(new AuthSession(ID, TOKEN, REFRESH_TOKEN)),
+                auth.signIn(EMAIL, PASSWORD));
 
         final var call = server.takeCall();
         assertCall(call, "POST", "/auth/v1/token?grant_type=password", null);
@@ -134,12 +136,39 @@ final class SupabaseAuthDataAccessObjectTest {
     }
 
     @Test
+    void refreshTradesTheRefreshTokenForANewSession() throws InterruptedException {
+        server.enqueue(200, session(ID, "renewed.token"));
+
+        assertEquals(new SupabaseAuthDataAccessObject.Refreshed(new AuthSession(ID, "renewed.token", REFRESH_TOKEN)),
+                auth.refresh("old.refresh"));
+
+        final var call = server.takeCall();
+        assertCall(call, "POST", "/auth/v1/token?grant_type=refresh_token", null);
+        assertEquals("old.refresh", JsonParser.parseString(call.body()).getAsJsonObject()
+                .get("refresh_token").getAsString());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            400 | {"error_code":"refresh_token_not_found"} | REJECTED
+            401 | {"error_code":"refresh_token_already_used"} | REJECTED
+            500 | {"msg":"provider detail"}                 | UNREACHABLE
+            200 | {"access_token":"token-without-user"}     | UNREACHABLE
+            """)
+    void refreshSignsOutOnlyWhenAuthRefusesTheToken(int status, String body,
+                                                   SupabaseAuthDataAccessObject.RefreshFailure expected) {
+        server.enqueue(status, body);
+
+        assertEquals(expected, auth.refresh("old.refresh"));
+    }
+
+    @Test
     void revokeSendsTheSessionTokenAndToleratesFailure() throws InterruptedException {
         server.enqueue(204, "");
         server.enqueue(500, "{\"msg\":\"provider detail\"}");
 
-        auth.revoke(new AuthSession(ID, TOKEN));
-        assertDoesNotThrow(() -> auth.revoke(new AuthSession(ID, TOKEN)));
+        auth.revoke(new AuthSession(ID, TOKEN, REFRESH_TOKEN));
+        assertDoesNotThrow(() -> auth.revoke(new AuthSession(ID, TOKEN, REFRESH_TOKEN)));
 
         final var call = server.takeCall();
         assertCall(call, "POST", "/auth/v1/logout?scope=local", "Bearer " + TOKEN);
@@ -166,7 +195,7 @@ final class SupabaseAuthDataAccessObjectTest {
 
     private static String session(UUID id, String token) {
         return """
-                {"access_token":"%s","refresh_token":"unused-refresh-fixture","user":{"id":"%s"}}
-                """.formatted(token, id);
+                {"access_token":"%s","refresh_token":"%s","user":{"id":"%s"}}
+                """.formatted(token, REFRESH_TOKEN, id);
     }
 }
