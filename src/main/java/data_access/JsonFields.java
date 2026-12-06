@@ -12,8 +12,7 @@ import java.util.UUID;
 
 /**
  * Reads typed fields out of JSON, and says exactly which field is wrong when one is.
- * Shared by the stored-row converters (ExerciseJson, WorkoutJson) and WorkoutXExerciseParser. Copied from
- * PlanJson's readers, so PlanJson can move onto this later too.
+ * Shared by the stored-row converters (ExerciseJson, PlanJson, WorkoutJson) and WorkoutXExerciseParser.
  * Strict on purpose, unlike SupabaseJson, which reads Supabase replies leniently (anything bad reads as null).
  */
 final class JsonFields {
@@ -49,6 +48,20 @@ final class JsonFields {
         }
     }
 
+    /** A UUID, or null when the field is missing or null. */
+    static UUID optionalUuid(JsonObject json, String property) {
+        final String value = optionalString(json, property);
+        if (value == null) {
+            return null;
+        }
+
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(property + " must be a UUID.", exception);
+        }
+    }
+
     static LocalDate requiredDate(JsonObject json, String property) {
         try {
             return LocalDate.parse(requiredString(json, property));
@@ -68,6 +81,25 @@ final class JsonFields {
 
     static double requiredDouble(JsonObject json, String property) {
         return requiredNumber(json, property).getAsDouble();
+    }
+
+    /** A number, or null when the field is missing or null. */
+    static Double optionalDouble(JsonObject json, String property) {
+        final JsonElement value = json.get(property);
+        if (value == null || value.isJsonNull()) {
+            return null;
+        }
+
+        return requiredDouble(json, property);
+    }
+
+    static boolean requiredBoolean(JsonObject json, String property) {
+        final JsonElement value = json.get(property);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+            throw new IllegalArgumentException(property + " must be a boolean.");
+        }
+
+        return value.getAsBoolean();
     }
 
     static JsonArray requiredArray(JsonObject json, String property) {

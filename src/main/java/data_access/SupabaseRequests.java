@@ -6,7 +6,7 @@ import java.util.function.Function;
 
 /**
  * Sends a Supabase request and turns a network problem into the calling use case's own exception,
- * so use cases never see HTTP types. Shared by the DAOs (SupabasePlanDao has its own copy, it can move onto this).
+ * so use cases never see HTTP types. Shared by the DAOs.
  */
 final class SupabaseRequests {
     private SupabaseRequests() { }
